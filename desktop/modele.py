@@ -12,6 +12,15 @@ if str(SILNIK) not in sys.path:
 
 from epson_print_conf import EpsonPrinter  # noqa: E402
 
+# Krok kończący zerowanie: kasuje bit 0 pod adresem 0x100. Bez niego część drukarek
+# (sprawdzone przez autora epson_print_conf na ET-2814) mimo zer nadal zgłasza pełne poduszki.
+KONIEC = {0x100: 0xFE}
+# Modele spoza rodziny ET-2810, którym ten sam krok przypisuje Epson-Waste-Reset.
+KONIEC_MODELE = ("ET-2850", "L4260", "L4268", "Workforce ST-C2100")
+# Limity zmierzone na prawdziwych drukarkach (projekt epson-reset): adresy i wartość 100%.
+ZMIERZONE = {"L1800": ([28, 29], 12480), "ET-2870": ([48, 49], 6346),
+             **{f"ET-282{i}": ([48, 49], 6346) for i in (0, 1, 2, 3, 4, 5, 6, 8)}}
+
 LICZNIKI = ("main_waste", "borderless_waste", "first_waste", "second_waste", "third_waste")
 
 
@@ -69,6 +78,21 @@ def _wczytaj():
         for n in nazwy:
             if n not in baza:
                 baza[n] = {"zrodlo": "reinkpy", "parm": parm, "szacunek": bool(szac), "pary": pary}
+    # EP-M476T: sprawdzony od początku do końca na prawdziwej drukarce (projekt padzero).
+    wzor = baza["ET-4800"]["parm"]
+    baza.setdefault("EP-M476T", {"zrodlo": "padzero", "parm": {k: v for k, v in wzor.items() if k != "stats"}, "szacunek": False})
+
+    rodzina = baza["ET-2810"]["parm"]
+    for n, w in baza.items():
+        p = w["parm"]
+        ta_sama = p["read_key"] == rodzina["read_key"] and _komorki(p) == _komorki(rodzina)
+        if (ta_sama or n in KONIEC_MODELE) and "waste_reset_commit" not in p:
+            w["parm"] = {**p, "waste_reset_commit": dict(KONIEC)}
+        if n in ZMIERZONE:
+            adr, mx = ZMIERZONE[n]
+            if "main_waste" not in p:
+                w["parm"] = {**w["parm"], "main_waste": {"oids": adr, "divider": mx / 100}}
+            w["zmierzone"] = "main_waste"
     return baza
 
 
@@ -89,14 +113,47 @@ def _norm(s):
     return re.sub(r"[^A-Z0-9]", "", s.upper())
 
 
-_INDEKS = {}
+def _krotko(s):
+    """Bez nazw serii: „Stylus Photo R280” to w bazie „R280”."""
+    return _norm(re.sub(r"(?i)\b(stylus|photo|color|office|workforce|expression|home|premium|ecotank)\b", " ", s or ""))
+
+
+_INDEKS, _KROTKIE = {}, {}
 for _n in sorted(BAZA):
     _INDEKS.setdefault(_norm(_n), _n)
+    _KROTKIE.setdefault(_krotko(_n), []).append(_n)
+
+
+def _zgodne(nazwy):
+    """Jedna nazwa z kilku, ale tylko gdy wszystkie mają te same klucze i komórki."""
+    if not nazwy:
+        return None
+    opis = lambda n: (BAZA[n]["parm"]["read_key"], BAZA[n]["parm"].get("write_key"), _komorki(BAZA[n]["parm"]),
+                      BAZA[n]["parm"].get("waste_reset_commit"))
+    return nazwy[0] if all(opis(n) == opis(nazwy[0]) for n in nazwy) else None
+
+
+def _jeden(tekst):
+    if _norm(tekst) in _INDEKS:
+        return _INDEKS[_norm(tekst)]
+    k = _krotko(tekst)
+    return _zgodne(_KROTKIE.get(k, [])) if k else None
 
 
 def rozpoznaj(tekst):
-    """Dokładne dopasowanie nazwy podanej przez drukarkę. Bez zgadywania po podobieństwie."""
-    return _INDEKS.get(_norm(tekst)) if _norm(tekst) else None
+    """Model z nazwy podanej przez drukarkę. Bez zgadywania po podobieństwie."""
+    if not _norm(tekst):
+        return None
+    m = _jeden(tekst)
+    if m:
+        return m
+    # Nazwa zbiorcza, np. „XP-402 403 405 406 Series” albo „XP-212/213”.
+    z = re.search(r"(?i)([A-Z]{1,3}-?)(\d{2,5}[A-Z]*)((?:[ /,]+(?:[A-Z]{1,3}-?)?\d{2,5}[A-Z]*)+)", tekst)
+    if not z:
+        return None
+    numery = [z[2]] + re.findall(r"\d{2,5}[A-Z]*", z[3], re.I)
+    znane = [_jeden(z[1] + x) for x in numery]
+    return _zgodne([x for x in znane if x])
 
 
 def lista():

@@ -128,3 +128,36 @@ def test_kopia_z_innej_drukarki(tmp_path):
     assert e.value.kod == "kopia_inna"
     with pytest.raises(dr.Blad):
         d.przywroc(tmp_path, "../x.json")
+
+
+def test_krok_konczacy_zerowanie(tmp_path):
+    for m in "L3210 L3211 L1210 L3250 L5290 ET-2400 ET-2800 ET-2810 ET-2820 ET-4800 ET-2850 L4260".split():
+        assert modele.BAZA[m]["parm"].get("waste_reset_commit") == {256: 254}, m
+    for m in "L120 L1300 L3150 L805".split():
+        assert "waste_reset_commit" not in modele.BAZA[m]["parm"], m
+    d = nowa()
+    assert d._bajt(256) == 0x41
+    w = d.zeruj(tmp_path)
+    assert d._bajt(256) == 0x40  # skasowany tylko bit 0
+    d.przywroc(tmp_path, w["plik"])
+    assert d._bajt(256) == 0x41
+
+
+def test_nieudany_krok_konczacy_cofa_wszystko(tmp_path):
+    d = nowa()
+    przed = {a: d._bajt(a) for a in [*modele.komorki("L3210"), 256]}
+    oryg = d.p.write_eeprom
+    d.p.write_eeprom = lambda oid, value, label="", report=None: (
+        False if oid == 256 and label != "cofnij" else oryg(oid, value, label=label, report=report))
+    with pytest.raises(dr.Blad):
+        d.zeruj(tmp_path)
+    assert {a: d._bajt(a) for a in przed} == przed
+
+
+def test_nazwy_zbiorcze_i_serie():
+    assert modele.rozpoznaj("EPSON XP-402 403 405 406 Series") in ("XP-402", "XP-403", "XP-405", "XP-406")
+    assert modele.rozpoznaj("XP-212 213 Series") in ("XP-212", "XP-213")
+    assert modele.rozpoznaj("Epson Stylus Photo R280") == "R280"
+    assert modele.rozpoznaj("ET-4800 4810") is None or modele.komorki("ET-4800") == modele.komorki("ET-4810")
+    assert modele.rozpoznaj("XP-99998 99999") is None
+    assert modele.mozna_zerowac("EP-M476T")

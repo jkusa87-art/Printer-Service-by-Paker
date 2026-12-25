@@ -5,6 +5,9 @@
 | [epson_print_conf](https://github.com/Ircama/epson_print_conf) (`3dadb97`) | Ircama i współautorzy | EUPL-1.2 | `desktop/silnik/epson_print_conf.py`, `epson_usb_bridge.py`, bez zmian |
 | [reinkpy](https://codeberg.org/atufi/reinkpy) (kopia z [reinkpy-fix](https://github.com/LeFZdev/reinkpy-fix) `588e2fb`) | atufi, Daniel Gerber i współautorzy | AGPL-3.0-or-later | `desktop/silnik/epson.toml`, bez zmian |
 | [epson-usb](https://github.com/onur-kesim/epson-l3251-usb-reset) | Onur Kesim, Ircama | MIT | biblioteka |
+| padzero | autorzy padzero | AGPL-3.0 | dane modelu EP-M476T |
+| epson-reset | nl.rlabs i współautorzy | AGPL-3.0 | zmierzone limity liczników |
+| [Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) | RxNaison i współautorzy | Apache-2.0 | lista modeli z krokiem kończącym zerowanie |
 | pysnmp-sync-adapter, PyPrintLpr, epson_escp2 | Ircama | EUPL-1.2 | biblioteki |
 | pysnmp, pyasn1 | LeXtudio, Ilya Etingof | BSD-2-Clause | biblioteki |
 | PyYAML | Kirill Simonov i współautorzy | MIT | biblioteka |

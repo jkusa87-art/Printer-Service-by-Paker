@@ -19,18 +19,19 @@
     var i = document.querySelector('#busy i'); i.style.width = '0';
     if (tak) zegar = setInterval(function () { api('postep').then(function (p) { if (p && p[1]) i.style.width = Math.round(100 * p[0] / p[1]) + '%'; }); }, 400);
   }
-  function rob() {
+  function rob(co, typ) {
+    var usb = co === 'polacz' ? typ === 'usb' : !!stan && stan.typ === 'usb';
     zajety(true); $('msg').hidden = true;
     return api.apply(null, arguments).then(function (r) {
       zajety(false);
-      if (r && r.kod) { powiedz(T('e_' + (({ brak_serialu: 'odblokowanie', nieznany_model: 'unknown', zapis_kopii: 'inny' })[r.kod] || r.kod), { x: r.info }).replace(/^e_unknown$/, T('unknown')).replace(/^e_brak_zerowania$/, T('noReset')).slice(0, 400), true); return null; }
+      if (r && r.kod) { powiedz(T('e_' + (({ brak_serialu: 'odblokowanie', nieznany_model: 'unknown', zapis_kopii: 'inny' })[r.kod] || r.kod), { x: r.info }).replace(/^e_unknown$/, T('unknown')).replace(/^e_brak_zerowania$/, T('noReset')).slice(0, 400) + (r.kod === 'brak_polaczenia' && usb ? ' ' + T('usbHint') : ''), true); return null; }
       return r.ok;
     }, function (e) { zajety(false); powiedz(T('e_inny', { x: e }), true); return null; });
   }
 
   function lista(brak) {
     var l = $('list'); l.textContent = '';
-    if (!cele.length && brak) l.appendChild(el('p', 'muted', T('none')));
+    if (!cele.length && brak) l.appendChild(el('p', 'muted', T('none') + ' ' + T('usbHint')));
     cele.forEach(function (c) {
       var b = el('button', 'dev' + (wybrany === c.typ + c.id ? ' on' : '')); b.type = 'button';
       b.appendChild(el('b', '', c.nazwa)); b.appendChild(el('small', '', T(c.typ) + ' · ' + c.opis));

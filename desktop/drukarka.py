@@ -98,7 +98,7 @@ def _symulator(zablokowana=False):
     k = {48: 0xCC, 49: 0x18, 52: 0xCC, 53: 0x18, 50: 0x2C, 51: 0x01, 54: 94, 55: 94, 255: 94, 28: 0}
     return MockConfig(read_key=tuple(p["read_key"]), write_key=bytes(b + 1 for b in p["write_key"]), serial="SYMULATOR1",
                       device_id=b"MFG:EPSON;CMD:ESCPL2,BDC,D4;MDL:L3210 Series;CLS:PRINTER;DES:EPSON L3210 Series;",
-                      eeprom=k, eeprom_locked=zablokowana,
+                      eeprom={**k, 256: 0x41}, eeprom_locked=zablokowana,
                       status_extras=((0x0F, bytes([3, 1, 0, 62, 3, 1, 48, 5, 2, 35, 4, 3, 71])),))
 
 
@@ -237,7 +237,10 @@ class Drukarka:
             if None in b:
                 continue
             surowy = sum(v << (8 * i) for i, v in enumerate(b))
-            out.append({"nazwa": nazwa, "surowy": surowy, "procent": round(surowy / o["divider"], 1), "szacunek": wpis["szacunek"]})
+            procent = round(surowy / o["divider"], 1)
+            # Trzeci bajt bywa wspólny dla dwóch liczników; wynik bez sensu pokazujemy jako surową liczbę.
+            out.append({"nazwa": nazwa, "surowy": surowy, "procent": procent if procent <= 300 else None,
+                        "szacunek": wpis["szacunek"] and wpis.get("zmierzone") != nazwa})
         if not out:
             for para in wpis.get("pary", []):
                 b = [self._bajt(a) for a in para]
@@ -286,7 +289,8 @@ class Drukarka:
         """Ręcznie wybrany model nie może kłócić się z tym, co mówi sama drukarka."""
         if self.wykryty and self.wykryty != self.model:
             a, b = modele.BAZA[self.wykryty]["parm"], modele.BAZA[self.model]["parm"]
-            if modele._komorki(a) != modele._komorki(b) or a["read_key"] != b["read_key"]:
+            if modele._komorki(a) != modele._komorki(b) or a["read_key"] != b["read_key"] \
+                    or a.get("waste_reset_commit") != b.get("waste_reset_commit"):
                 raise Blad("inny_model", self.wykryty)
 
     def _cofnij(self, pamiec, adresy):
