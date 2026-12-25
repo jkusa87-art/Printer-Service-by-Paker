@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Baza modeli: epson_print_conf (dokładniejsza, z przelicznikiem na procenty)
 uzupełniona o modele z reinkpy (epson.toml). Dane z epson_print_conf mają pierwszeństwo."""
+import os
 import re
 import sys
 import tomllib
 from pathlib import Path
 
-SILNIK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "silnik"
+SILNIK = Path(os.environ.get("PAKER_SILNIK") or Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "silnik")
 if str(SILNIK) not in sys.path:
     sys.path.insert(0, str(SILNIK))
 

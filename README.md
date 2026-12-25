@@ -17,6 +17,7 @@ Dla drukarek Epson:
 - przed każdym zapisem robi kopię pamięci, po zapisie sprawdza każdą komórkę, a przy błędzie przywraca poprzednie wartości,
 - przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
 - tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,
+- telefon z Androidem: kabel USB OTG albo Wi-Fi, ten sam silnik,
 - symulator drukarki do wypróbowania programu,
 - 14 języków, motyw jasny i ciemny.
 
@@ -36,6 +37,8 @@ Program nie zawiera plików ani programów firmy Epson. Silnik i bazy pochodzą 
 pip install -r requirements.txt
 python desktop/main.py
 ```
+
+Android: `python android/przygotuj.py`, potem `gradle assembleRelease` w folderze `android`.
 
 Testy: `python -m pytest tests` oraz `python tests/okno.py`. Wydanie: podnieś numer w `desktop/wersja.py`, uzupełnij `RELEASE.md` i wypchnij gałąź `wydaj-v<numer>`.
 

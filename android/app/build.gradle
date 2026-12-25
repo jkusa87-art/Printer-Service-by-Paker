@@ -1,0 +1,27 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'com.chaquo.python' }
+def wersja = (file('../../desktop/wersja.py').text =~ /"(\d+)\.(\d+)\.(\d+)"/)[0]
+android {
+    namespace 'io.github.jkusa87art.printerservice'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.jkusa87art.printerservice'
+        minSdk 24
+        targetSdk 35
+        versionName "${wersja[1]}.${wersja[2]}.${wersja[3]}"
+        versionCode((wersja[1] as int) * 10000 + (wersja[2] as int) * 100 + (wersja[3] as int))
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    // Osobny klucz tego prywatnego programu; bez niego telefon nie przyjmie aktualizacji.
+    signingConfigs { paker { storeFile file('../klucz.p12'); storePassword 'printerservice'; keyAlias 'paker'; keyPassword 'printerservice' } }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.paker } }
+    // Tworzy je android/przygotuj.py z tych samych plików co wersja Windows.
+    sourceSets { main { assets.srcDirs = ['../gen/assets']; res.srcDirs = ['src/main/res', '../gen/res'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+chaquopy {
+    defaultConfig { version = '3.13' }
+    sourceSets { getByName('main') { srcDirs = ['../gen/python'] } }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }

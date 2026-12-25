@@ -267,8 +267,11 @@ class Drukarka:
                 raise Blad("operacja")
             return {}
         from epson_usb.backends import open_transport
+        # Ten sam interfejs, na którym drukarka odpowiedziała; na Windows mówi o nim sama ścieżka.
+        nr = getattr(self.p.usb.transport.info, "interface", None)
+        kw = {} if self.sciezka[0] == "usbprint" or nr is None else {"interface": nr}
         self.p.usb.close()
-        t = open_transport(device=self.sciezka[1], backend=self.sciezka[0])
+        t = open_transport(device=self.sciezka[1], backend=self.sciezka[0], **kw)
         try:
             dane, n = strumien(co), 0
             while n < len(dane):

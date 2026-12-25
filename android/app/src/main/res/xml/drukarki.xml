@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <usb-device class="7" />
+    <usb-device vendor-id="1208" /> <!-- Epson -->
+    <usb-device vendor-id="1193" /> <!-- Canon -->
+    <usb-device vendor-id="1273" /> <!-- Brother -->
+    <usb-device vendor-id="1008" /> <!-- HP -->
+    <usb-device vendor-id="1256" /> <!-- Samsung -->
+    <usb-device vendor-id="2340" /> <!-- Xerox -->
+    <usb-device vendor-id="1085" /> <!-- Lexmark -->
+    <usb-device vendor-id="1154" /> <!-- Kyocera -->
+    <usb-device vendor-id="1724" /> <!-- OKI -->
+    <usb-device vendor-id="1482" /> <!-- Ricoh -->
+    <usb-device vendor-id="4907" /> <!-- Konica Minolta -->
+</resources>

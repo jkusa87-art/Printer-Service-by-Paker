@@ -1,8 +1,8 @@
-Nieznane modele Epson i Canon G7000.
+Wersja na Androida.
 
-- **Zbadaj nieznany model:** gdy program nie zna Epsona (np. L383, L520), sam sprawdza wszystkie znane klucze i pokazuje pasujące rodziny z licznikami. Badanie niczego nie zapisuje
-- **Canon G7000 / G7020:** odczyt i zerowanie licznika 5B00 w trybie serwisowym, tylko z oprogramowaniem 1.050 (próbne)
-- **Canon w trybie serwisowym:** numer seryjny, oprogramowanie, strony, skany i ostatnie błędy
-- cały program w 14 językach
+- **Android (arm64, od 7.0):** ten sam program w telefonie lub tablecie, z drukarką na kablu USB OTG albo przez Wi-Fi
+- Epson, Canon w trybie serwisowym i pozostałe marki przez sieć, z tym samym badaniem nieznanych modeli
+- kopie licznika trafiają do Pobrane/Paker/Serwis Drukarek
+- test dysz i czyszczenie Epsona idą tym samym złączem, na którym drukarka odpowiedziała
 
-Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.
+Sprawdzone w emulatorze Androida i na symulatorach drukarek, jeszcze nie na prawdziwych drukarkach.
