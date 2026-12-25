@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Paker</title>
+<link rel="icon" type="image/png" href="img/logo.png">
+<link rel="stylesheet" href="app.css">
+<script src="most.js"></script>
+<script src="i18n.js"></script>
+</head>
+<body>
+<header>
+  <img src="img/logo.png" alt="" width="36" height="36">
+  <div class="brand"><h1><span data-t="name"></span> <small>by Paker</small></h1><p data-t="tag"></p></div>
+</header>
+<main>
+  <section id="side">
+    <div class="find">
+      <button id="scanUsb" class="primary" data-t="scanUsb"></button>
+      <button id="scanLan" data-t="scanLan"></button>
+      <form id="ipForm"><input id="ip" inputmode="decimal" autocomplete="off" spellcheck="false"><button data-t="connect"></button></form>
+    </div>
+    <div id="list"></div>
+    <button id="demo" class="link" data-t="demo"></button>
+  </section>
+  <section id="panel">
+    <div id="empty"><img id="anim" src="img/anim.webp" alt="" width="150" height="150"><p data-t="pick"></p></div>
+    <div id="view" hidden>
+      <div class="head"><h2 id="pname"></h2><span id="badge"></span></div>
+      <p id="note" hidden></p>
+      <dl>
+        <div><dt data-t="model"></dt><dd><input id="model" list="models" autocomplete="off" spellcheck="false"><datalist id="models"></datalist></dd></div>
+        <div><dt data-t="serial"></dt><dd id="serial"></dd></div>
+        <div><dt data-t="firmware"></dt><dd id="firmware"></dd></div>
+        <div><dt data-t="state"></dt><dd id="state"></dd></div>
+      </dl>
+      <div class="cols">
+        <div><h3 data-t="waste"></h3><div id="waste"></div></div>
+        <div id="inkBox"><h3 data-t="ink"></h3><div id="ink"></div></div>
+      </div>
+      <div class="acts">
+        <button id="reset" class="primary" data-t="reset"></button>
+        <button id="backup" data-t="backup"></button>
+        <button id="unlock" data-t="unlock"></button>
+        <button id="refresh" data-t="refresh"></button>
+      </div>
+    </div>
+    <div id="backupsBox"><h3 data-t="backups"></h3><div id="backups"></div><button id="more" class="link" hidden></button></div>
+  </section>
+</main>
+<div id="msg" role="status" hidden><span></span><button data-x aria-label="×">×</button></div>
+<div id="busy" hidden><div><b data-t="working"></b><div class="bar"><i></i></div></div></div>
+<dialog id="dlg"><button class="x" data-no aria-label="×">×</button><h3></h3><p></p><label><input type="checkbox" id="pads"> <span data-t="pads"></span></label>
+  <div class="acts"><button data-no data-t="cancel"></button><button id="yes" class="primary"></button></div></dialog>
+<script src="app.js"></script>
+<script src="paker-theme.js"></script>
+<script src="paker-ads.js" data-app="printer-service" defer></script>
+</body>
+</html>

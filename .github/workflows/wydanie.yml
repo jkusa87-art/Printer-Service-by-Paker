@@ -1,0 +1,80 @@
+name: Kompilacja i wydanie
+on:
+  push:
+    branches: [main, 'wydaj-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -r requirements.txt pytest playwright && playwright install --with-deps chromium
+      - run: PAKER_DANE=$RUNNER_TEMP/dane python -m pytest -q tests
+      - run: python tests/okno.py
+  windows:
+    needs: testy
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Program
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm program.spec
+          if ($LASTEXITCODE -ne 0) { throw 'pyinstaller' }
+          $p = Start-Process dist\PakerPrinterService\PakerPrinterService.exe --samotest -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "samotest $($p.ExitCode)" }
+      - name: Instalator
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path desktop\wersja.py -Pattern '"(.+)"').Matches[0].Groups[1].Value
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          node installer/generate-uninstall.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'lista plików' }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v installer\program.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'makensis' }
+          Move-Item installer\PrinterService-Windows.exe .
+      - name: Próba instalacji i odinstalowania
+        shell: pwsh
+        run: |
+          $d = "$env:ProgramFiles\Printer Service by Paker"
+          Start-Process .\PrinterService-Windows.exe /S -Wait
+          $p = Start-Process "$d\PakerPrinterService.exe" --samotest -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'samotest po instalacji' }
+          $w = New-Object -ComObject WScript.Shell
+          $pulpit = [Environment]::GetFolderPath('Desktop')
+          $s = $w.CreateShortcut("$pulpit\Serwis.lnk"); $s.TargetPath = "$d\PakerPrinterService.exe"; $s.Save()
+          $s = $w.CreateShortcut("$pulpit\Obcy.lnk"); $s.TargetPath = "$env:WINDIR\notepad.exe"; $s.Save()
+          Start-Process "$d\Odinstaluj.exe" "/S _?=$d" -Wait
+          if (Test-Path "$d\PakerPrinterService.exe") { throw 'program został' }
+          if (Test-Path "$pulpit\Serwis.lnk") { throw 'skrót został' }
+          if (-not (Test-Path "$pulpit\Obcy.lnk")) { throw 'usunięto obcy skrót' }
+      - uses: actions/upload-artifact@v4
+        with: { name: PrinterService-Windows, path: PrinterService-Windows.exe, if-no-files-found: error }
+  wydanie:
+    needs: windows
+    if: startsWith(github.ref, 'refs/heads/wydaj-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: PrinterService-Windows, path: dist }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(sed -n 's/.*"\(.*\)".*/\1/p' desktop/wersja.py)
+          [[ "$GITHUB_REF_NAME" == "wydaj-v$v" ]]
+          (cd dist && sha256sum PrinterService-Windows.exe > SHA256SUMS.txt)
+          gh release create "v$v" --target "$GITHUB_SHA" --title "Serwis Drukarek by Paker v$v" --notes-file RELEASE.md dist/*

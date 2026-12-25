@@ -1,0 +1,32 @@
+# Serwis Drukarek by Paker
+
+Program serwisowy do drukarek Epson: pokazuje stan, tusze i liczniki zużytego tuszu, robi kopię pamięci drukarki i zeruje licznik poduszek (pochłaniacza). Wersja testowa.
+
+- połączenie kablem USB (na Windows bez zmiany sterownika) albo przez sieć,
+- rozpoznaje model, a zapis blokuje, gdy wybrany model nie pasuje do drukarki,
+- przed każdym zapisem robi kopię pamięci, po zapisie sprawdza każdą komórkę, a przy błędzie przywraca poprzednie wartości,
+- przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
+- tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,
+- symulator drukarki do wypróbowania programu,
+- 14 języków, motyw jasny i ciemny.
+
+**Zerowanie nie opróżnia poduszek.** Najpierw je wymień lub wyczyść, inaczej tusz może wylać się z drukarki.
+
+## Modele
+
+Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Modele bez pewnego opisu (np. L383, L520) mają sam odczyt stanu. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
+
+## Skąd jest kod
+
+Program nie zawiera plików ani programów firmy Epson. Silnik i bazy pochodzą z projektów open source wymienionych w [NOTICE.md](NOTICE.md). Epson jest znakiem towarowym Seiko Epson Corporation; program nie jest z nią powiązany.
+
+## Uruchomienie z kodu
+
+```
+pip install -r requirements.txt
+python desktop/main.py
+```
+
+Testy: `python -m pytest tests` oraz `python tests/okno.py`. Wydanie: podnieś numer w `desktop/wersja.py`, uzupełnij `RELEASE.md` i wypchnij gałąź `wydaj-v<numer>`.
+
+Uwagi: pakersoft@gmail.com · [pakersoft.com](https://pakersoft.com/) · licencja GNU AGPL v3 lub nowsza

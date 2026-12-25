@@ -1,0 +1,9 @@
+epson-usb==0.1.2
+epson_escp2==1.0.4
+PyPrintLpr==1.1.1
+pysnmp==7.1.38
+pysnmp-sync-adapter==1.1.0
+pyusb==1.3.1
+PyYAML==6.0.5
+pywebview==6.2.1
+pillow==13.0.0

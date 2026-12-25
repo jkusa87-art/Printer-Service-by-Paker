@@ -1,0 +1,101 @@
+"""Test okna: prawdziwe Api + interfejs w Chromium. Użycie: python tests/okno.py [folder na zrzuty]"""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+T = Path(tempfile.mkdtemp())
+os.environ["PAKER_DANE"] = str(T / "dane")
+R = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(R / "desktop"))
+import folder  # noqa: E402
+from api import Api  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+folder.zapisz(dir=str(T / "kopie"))
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+api = Api()
+METODY = [m for m in dir(api) if not m.startswith("_")]
+
+
+def strona(b, w, h, jezyk="pl-PL", motyw="light"):
+    c = b.new_context(viewport={"width": w, "height": h}, locale=jezyk, color_scheme=motyw)
+    p = c.new_page()
+    p.bledy = []
+    p.on("pageerror", lambda e: p.bledy.append(str(e)))
+    p.expose_function("_api", lambda m, a: getattr(api, m)(*a))
+    p.add_init_script("window.pywebview={api:Object.fromEntries(%r.map(m=>[m,(...a)=>window._api(m,a)]))}" % METODY)
+    p.goto((R / "web" / "index.html").as_uri())
+    p.wait_for_timeout(500)
+    return p
+
+
+def zrzut(p, n):
+    if OUT:
+        OUT.mkdir(exist_ok=True, parents=True)
+        p.screenshot(path=str(OUT / f"{n}.png"))
+
+
+def miesci_sie(p, opis):
+    zle = p.evaluate("""()=>{const o=[];if(document.documentElement.scrollHeight>innerHeight+1||document.documentElement.scrollWidth>innerWidth+1)o.push('strona');
+      document.querySelectorAll('button,h1,h2,h3,dd,dt,section').forEach(e=>{if(e.offsetWidth&&!e.closest('#paker-ad')&&e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!=='inline')o.push(e.id||e.tagName+':'+e.textContent.slice(0,30))});return o}""")
+    assert not zle, (opis, zle)
+    assert not p.bledy, (opis, p.bledy)
+
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=os.environ.get("CHROME") or None)
+    p = strona(b, 1100, 720)
+    zrzut(p, "1-start")
+    miesci_sie(p, "start")
+    p.click("#demo")
+    p.wait_for_selector("#view:not([hidden])")
+    assert "100" in p.inner_text("#waste")
+    zrzut(p, "2-drukarka")
+    p.click("#reset")
+    assert p.is_disabled("#yes")
+    zrzut(p, "3-pytanie")
+    p.keyboard.press("Escape")
+    p.wait_for_timeout(200)
+    assert "100" in p.inner_text("#waste") and not api.kopie()
+    p.click("#reset")
+    p.check("#pads")
+    p.click("#yes")
+    p.wait_for_function("document.querySelector('#waste').innerText.includes('0%')&&!document.querySelector('#waste').innerText.includes('100')")
+    p.wait_for_timeout(300)
+    zrzut(p, "4-po-zerowaniu")
+    assert len(api.kopie()) == 1
+    p.click("#backups button")
+    p.click("#yes")
+    p.wait_for_function("document.querySelector('#waste').innerText.includes('100')")
+    for _ in range(3):
+        p.click("#backup")
+        p.wait_for_selector("#busy", state="hidden")
+        p.wait_for_timeout(200)
+    assert p.locator(".bk").count() == 3 and p.is_visible("#more")
+    p.click("#more")
+    p.wait_for_timeout(200)
+    assert p.locator(".bk").count() == 5
+    p.fill("#model", "L120")
+    p.press("#model", "Tab")
+    p.wait_for_timeout(400)
+    assert p.is_disabled("#reset") and "L3210" in p.inner_text("#note")
+    p.fill("#ip", "999.1.1.1")
+    p.press("#ip", "Enter")
+    p.wait_for_selector("#msg.bad")
+    p.click("#paker-settings")
+    p.wait_for_timeout(300)
+    assert "kopie" in p.inner_text("#paker-set")
+    zrzut(p, "5-ustawienia")
+    for j in "en pl de fr es it pt nl cs sk uk ru tr zh".split():
+        for w, h in ((1100, 720), (430, 780)):
+            q = strona(b, w, h, j, "dark" if w == 430 else "light")
+            miesci_sie(q, (j, w, "start"))
+            q.click("#demo")
+            q.wait_for_selector("#view:not([hidden])")
+            miesci_sie(q, (j, w))
+            if j in ("pl", "de"):
+                zrzut(q, f"6-{j}-{w}")
+            q.context.close()
+    b.close()
+print("okno: OK")
