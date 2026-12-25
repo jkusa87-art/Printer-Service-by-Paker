@@ -5,7 +5,7 @@ Program serwisowy do drukarek, tylko do własnego użytku. Wersja testowa.
 | Marka | Co działa |
 |---|---|
 | Epson | odczyt, kopia pamięci, zerowanie licznika poduszek, test dysz, czyszczenie głowicy (USB i sieć) |
-| Canon | odczyt przez sieć; test dysz i czyszczenie przez USB (161 modeli); zerowanie 5B00 serii G6000 w trybie serwisowym |
+| Canon | odczyt przez sieć; test dysz i czyszczenie przez USB (161 modeli); zerowanie 5B00 serii G6000 i G7000 (oprogramowanie 1.050) w trybie serwisowym |
 | HP | odczyt przez sieć, liczniki stron i zacięć, test dysz, czyszczenie |
 | Brother | odczyt przez sieć: toner, bęben, pas, fuser, strony; instrukcja zerowania z panelu |
 | inne | odczyt przez sieć: toner lub tusz, strony, numer seryjny, błędy |
@@ -24,7 +24,7 @@ Dla drukarek Epson:
 
 ## Modele
 
-Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Modele bez pewnego opisu (np. L383, L520) mają sam odczyt stanu. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
+Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
 
 ## Skąd jest kod
 

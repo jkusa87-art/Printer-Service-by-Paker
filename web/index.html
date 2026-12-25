@@ -45,6 +45,7 @@
       <div class="acts">
         <button id="reset" class="primary" data-t="reset"></button>
         <button id="backup" data-t="backup"></button>
+        <button id="probe" data-t="zbadaj"></button>
         <button id="unlock" data-t="unlock"></button>
         <button id="refresh" data-t="refresh"></button>
       </div>
@@ -58,6 +59,7 @@
 <dialog id="dlg"><button class="x" data-no aria-label="×">×</button><h3></h3><p></p><label><input type="checkbox" id="pads"> <span data-t="pads"></span></label>
   <input id="hpPass" type="password" autocomplete="off" hidden>
   <div class="acts"><button data-no data-t="cancel"></button><button id="yes" class="primary"></button></div></dialog>
+<dialog id="probes"><button class="x" data-no aria-label="×">×</button><h3 data-t="zbadaj"></h3><p></p><div id="probeList"></div></dialog>
 <dialog id="guides"><button class="x" data-no aria-label="×">×</button><h3 data-t="guide"></h3><div id="guideList"></div></dialog>
 <script src="instrukcje.js"></script>
 <script src="app.js"></script>

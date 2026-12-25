@@ -39,7 +39,7 @@
     if (!cele.length && brak) l.appendChild(el('p', 'muted', T('none') + ' ' + T('usbHint')));
     cele.forEach(function (c) {
       var b = el('button', 'dev' + (wybrany === c.typ + c.id ? ' on' : '')); b.type = 'button';
-      b.appendChild(el('b', '', c.nazwa)); b.appendChild(el('small', '', T(c.typ) + ' · ' + c.opis));
+      b.appendChild(el('b', '', c.typ === 'canonserwis' ? 'Canon – ' + T('canonserwis') : c.nazwa)); b.appendChild(el('small', '', T(c.typ) + ' · ' + c.opis));
       b.onclick = function () { polacz(c.typ, c.id); }; l.appendChild(b);
     });
   }
@@ -91,7 +91,7 @@
     (r.konserwacja || []).forEach(function (k) { var b = el('button', '', T('op_' + k)); b.type = 'button'; b.onclick = function () { konserwuj(k); }; mb.appendChild(b); });
     $('reset').hidden = !!r.inna && r.typ !== 'canonserwis'; $('backup').hidden = !!r.inna;
     $('reset').disabled = !r.zerowanie; $('backup').disabled = !r.pamiec;
-    $('unlock').hidden = r.pamiec || !!r.inna; $('unlock').disabled = !r.serial;
+    $('unlock').hidden = r.pamiec || !!r.inna; $('probe').hidden = !!r.inna || !!r.wykryty || r.pamiec; $('unlock').disabled = !r.serial;
     kopie();
   }
 
@@ -160,6 +160,20 @@
     });
   };
 
+  $('probe').onclick = function () {
+    rob('zbadaj').then(function (l) {
+      if (!l) return;
+      var d = $('probes'), b = $('probeList'); b.textContent = ''; d.querySelector('p').textContent = T(l.length ? 'zbadajInfo' : 'zbadajNic');
+      l.forEach(function (x) {
+        var k = el('button', '', x.model + (x.modele.length > 1 ? ' +' + (x.modele.length - 1) : '')); k.type = 'button';
+        k.appendChild(el('small', '', x.modele.slice(0, 14).join(', ') + (x.modele.length > 14 ? '…' : '')));
+        k.appendChild(el('small', '', x.liczniki.map(function (c, i) { return T('counter', { n: i + 1 }) + ': ' + (c.procent == null ? c.surowy : c.procent + '%'); }).join(' · ')));
+        k.onclick = function () { d.close(); rob('model', x.model).then(function (r) { if (r) pokaz(r); }); }; b.appendChild(k);
+      });
+      d.showModal();
+    });
+  };
+  $('probes').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
   window.PakerInstrukcje.forEach(function (x) {
     var i = document.documentElement.lang === 'pl' ? 0 : 1, d = el('details'), o = el('ol');
     d.appendChild(el('summary', '', x.marka + ' – ' + x.t[i])); x.k[i].forEach(function (t) { o.appendChild(el('li', '', t)); }); d.appendChild(o); $('guideList').appendChild(d);

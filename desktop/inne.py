@@ -231,7 +231,7 @@ class Inna:
 
     def _port(self):
         try:
-            return self.cel["port"]() if "port" in self.cel else usbwin.Port(self.cel["id"])
+            return self.cel["port"]() if "port" in self.cel else usbwin.otworz(self.cel["id"])
         except OSError as e:
             raise self.Blad("brak_polaczenia", e)
 
@@ -278,7 +278,8 @@ class Inna:
         r = z_mib({}, "Canon", f"Canon {s['model'] or '?'}")
         if s["procent"] is not None:
             r["liczniki"] = [{"nazwa": "D", "surowy": s["surowy"], "procent": s["procent"], "szacunek": False}]
-        r["zerowanie"] = s["model"] == "G6000" and s["procent"] is not None
+        r["serial"], r["firmware"], r["zerowanie"] = s["serial"], s["firmware"], s["zerowanie"]
+        r["strony"] = canon.raport(s["tekst"])
         return r
 
     def konserwuj(self, co, haslo=""):
@@ -297,7 +298,7 @@ class Inna:
         from epson_usb.backends import open_transport
         dane = canon.zadanie(self.canon, co)
         try:
-            t = open_transport(device=self.cel["id"], backend="usbprint", vendor_id=0x04A9)
+            t = open_transport(device=self.cel["id"], backend=usbwin.BACKEND, vendor_id=0x04A9)
             try:
                 n = 0
                 while n < len(dane):
@@ -317,7 +318,7 @@ class Inna:
         with self._port() as p:
             s = canon.Serwis(p)
             przed = s.czytaj()
-            if przed["model"] != "G6000" or przed["procent"] is None:
+            if not przed["zerowanie"]:
                 raise self.Blad("brak_zerowania")
             plik = folder / f"Canon-{przed['model']}_{datetime.now():%Y-%m-%d_%H-%M-%S}.txt"
             plik.write_text(json.dumps(przed, ensure_ascii=False, indent=1), "utf-8")

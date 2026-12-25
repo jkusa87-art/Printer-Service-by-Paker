@@ -34,7 +34,8 @@ def test_szyfr_canon_wektory(slowo, pol, wynik):
 class PortCanon:
     """Udaje drukarkę G6000 w trybie serwisowym."""
 
-    def __init__(self, model="G6000", procent="98.5", potwierdza=True):
+    def __init__(self, model="G6000", procent="98.5", potwierdza=True, fw="1.050"):
+        self.fw = fw
         self.model, self.procent, self.potwierdza = model, procent, potwierdza
         self.slowo, self.kolejka, self.zapisy = b"\xdb\x3b\xd2", [], 0
         self.k = canon.klucz(self.slowo)
@@ -55,7 +56,8 @@ class PortCanon:
         else:
             raise AssertionError("nieznana ramka")
         if p == canon.PYTANIE:
-            t = f"{self.model} U/s\nM=1\nD={self.procent}\nDL=06612\n".encode()
+            t = (f"{self.model} SN=ABC123 EUR V{self.fw} ST=2020/10/15-11:58\nD={self.procent}\nDL=06612\nER(ER0=5B00,2026/01/02-10:00)\n"
+                 "PC(T=124 D=000 C=002)\nTPAGE(TTL=0000001854 COPY=0000000040)\n").encode()
             t += b" " * (-len(t) % 20)
             self.kolejka += [canon._mieszaj(t[i:i + 20], self.k, True) for i in range(0, len(t), 20)]
         else:
@@ -86,7 +88,18 @@ def test_canon_odczyt_i_zerowanie(tmp_path):
 
 
 def test_canon_inny_model_nie_jest_zapisywany(tmp_path):
-    p = PortCanon(model="G7000")
+    p = PortCanon(model="G5000")
+    assert not serwis(p).czytaj()["zerowanie"]
+    with pytest.raises(dr.Blad):
+        serwis(p).zeruj(tmp_path)
+    assert p.zapisy == 0
+
+
+def test_canon_g7000_tylko_sprawdzone_oprogramowanie(tmp_path):
+    r = serwis(PortCanon(model="G7000")).czytaj()
+    assert r["zerowanie"] and r["serial"] == "ABC123" and r["firmware"] == "1.050"
+    assert {"n": "Strony razem", "v": 1854} in r["strony"] and any("5B00" in str(x["v"]) for x in r["strony"])
+    p = PortCanon(model="G7000", fw="1.060")
     assert not serwis(p).czytaj()["zerowanie"]
     with pytest.raises(dr.Blad):
         serwis(p).zeruj(tmp_path)
@@ -249,3 +262,24 @@ def test_modele_z_minimum_i_plyta():
     assert not modele.mozna_zerowac("RX600")
     plyta = [n for n, w in modele.BAZA.items() if w.get("plyta")]
     assert "L7180" in plyta and all(modele.BAZA[n]["parm"].get("raw_waste_reset") for n in plyta)
+
+
+def test_badanie_nieznanego_modelu(tmp_path):
+    c = dr._symulator()
+    c.device_id = b"MDL:L99999 Series;"
+    d = dr.Drukarka({"typ": "test", "id": "t", "config": c})
+    assert d.czytaj()["model"] is None
+    przed = dict(d.p.usb.transport.printer.config.eeprom)
+    w = d.zbadaj()
+    assert d.model is None and d.p.usb.transport.printer.config.eeprom == przed
+    r = next(x for x in w if "L3210" in x["modele"])
+    assert r["liczniki"][0]["procent"] == 100 and all(tuple(modele.BAZA[x["model"]]["parm"]["read_key"]) == (74, 54) for x in w)
+    d.ustaw_model(r["model"])
+    d.zeruj(tmp_path)
+    assert d._liczniki()[0]["surowy"] == 0
+
+
+def test_badanie_zablokowanej_nic_nie_znajduje():
+    c = dr._symulator(zablokowana=True)
+    c.device_id = b"MDL:L99999 Series;"
+    assert dr.Drukarka({"typ": "test", "id": "t", "config": c}).zbadaj() == []

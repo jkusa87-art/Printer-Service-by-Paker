@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Printer Service by Paker"
 !define EXE "PakerPrinterService.exe"
 !ifndef VERSION
-  !define VERSION "0.10.0"
+  !define VERSION "0.11.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\PakerPrinterService"

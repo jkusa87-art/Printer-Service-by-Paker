@@ -329,6 +329,31 @@ class Drukarka:
                     out.append({"nazwa": "adres", "adres": para[0], "surowy": b[0] | b[1] << 8, "procent": None, "szacunek": False})
         return out
 
+    # ── nieznany model ──
+    def zbadaj(self):
+        """Szuka klucza odczytu wśród znanych. Tylko czyta; o wyborze modelu decyduje człowiek."""
+        rodziny = {}
+        for n, w in modele.BAZA.items():
+            if modele.mozna_zerowac(n):
+                p = w["parm"]
+                k = (tuple(p["read_key"]), bytes(p["write_key"]), tuple(sorted(modele._komorki(p).items())))
+                rodziny.setdefault(tuple(p["read_key"]), {}).setdefault(k, []).append(n)
+        poprz, out = (self.model, self.p.parm), []
+        try:
+            for i, (rk, grupy) in enumerate(rodziny.items()):
+                self.postep(i + 1, len(rodziny))
+                self.p.parm = {"read_key": list(rk)}
+                if self._bajt(0) is None:
+                    continue
+                for nazwy in grupy.values():
+                    self.ustaw_model(sorted(nazwy)[0])
+                    if self._czyta(self.p):
+                        out.append({"model": self.model, "modele": sorted(nazwy), "liczniki": self._liczniki()})
+        finally:
+            self.model, self.p.parm = poprz
+            self.p.model = poprz[0]
+        return out
+
     # ── kopia ──
     def odczytaj_pamiec(self, zakres=None):
         komorki = modele.komorki(self.model)

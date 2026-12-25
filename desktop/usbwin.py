@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Drukarki USB dowolnej marki na Windows przez systemowy sterownik usbprint (bez zmiany sterownika)."""
+"""Drukarki USB dowolnej marki: na Windows przez systemowy sterownik usbprint, na Androidzie przez UsbManager."""
 import re
 import sys
 
 WIN = sys.platform == "win32"
+BACKEND = "usbprint"
+# Android podstawia tu swoje funkcje (usb_android.py)
+DOSTAWCA = {}
 IOCTL_ID, IOCTL_WYSLIJ, IOCTL_ODBIERZ = 0x220034, 0x220038, 0x22003C
 MARKI = {"04b8": "Epson", "04a9": "Canon", "04f9": "Brother", "03f0": "HP", "04e8": "Samsung", "0924": "Xerox",
          "043d": "Lexmark", "0482": "Kyocera", "06bc": "OKI", "05ca": "Ricoh", "132b": "Konica Minolta"}
@@ -63,8 +66,22 @@ if WIN:
             self.zamknij()
 
 
+def wpis(sciezka, vid, pid, opis):
+    marka = MARKI[vid]
+    serwis = vid == "04a9" and pid == "12fe"
+    nazwa = " ".join(x for x in (marka, re.sub(rf"(?i)^{marka}\s+", "", opis["model"])) if x)
+    return {"typ": "canonserwis" if serwis else "usbinne", "id": sciezka, "marka": marka,
+            "nazwa": "Canon – tryb serwisowy" if serwis else nazwa, "opis": f"{vid}:{pid}", "id1284": opis}
+
+
+def otworz(sciezka):
+    return DOSTAWCA["port"](sciezka) if "port" in DOSTAWCA else Port(sciezka)
+
+
 def lista():
     """Wszystkie drukarki USB poza Epsonem (Epsona obsługuje osobny silnik)."""
+    if "lista" in DOSTAWCA:
+        return [wpis(*x) for x in DOSTAWCA["lista"]()]
     if not WIN:
         return []
     from epson_usb.backends import find_devices
@@ -89,8 +106,5 @@ def lista():
             if klucz in byly and not opis["model"]:
                 continue
             byly.add(klucz)
-            serwis = vid == "04a9" and pid == "12fe"
-            nazwa = " ".join(x for x in (marka, re.sub(rf"(?i)^{marka}\s+", "", opis["model"])) if x)
-            out.append({"typ": "canonserwis" if serwis else "usbinne", "id": sciezka, "marka": marka,
-                        "nazwa": "Canon – tryb serwisowy" if serwis else nazwa, "opis": f"{vid}:{pid}", "id1284": opis})
+            out.append(wpis(sciezka, vid, pid, opis))
     return out

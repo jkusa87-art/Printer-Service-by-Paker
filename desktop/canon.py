@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Canon: konserwacja (IVEC) i licznik pochłaniacza serii G6000 w trybie serwisowym.
+"""Canon: konserwacja (IVEC) i licznik pochłaniacza serii G6000 i G7000 w trybie serwisowym.
 
 Polecenia IVEC i dane modeli: canon-universal-driver (GPL-3.0).
 Protokół serwisowy i szyfr: canon-megatank-reset (zlib, Jess Sullivan) oraz jego
-przeróbka na Windows canon-g6000-win (zlib). Ten plik to zmieniona wersja obu."""
+przeróbka na Windows canon-g6000-win (zlib); seria G7000: Fixma Pixma (zlib).
+Ten plik to zmieniona wersja tych projektów."""
 import json
 import re
 import time
@@ -145,6 +146,24 @@ def odszyfruj(blok, k):
     return _mieszaj((blok + bytes(20))[:20], k, False)
 
 
+# Serie, w których zerowanie potwierdzono na żywej drukarce (G7000 tylko z tym oprogramowaniem).
+ZEROWANIE = {"G6000": None, "G7000": "1.050"}
+
+
+def raport(t):
+    """Raport serwisowy Canona -> dane do pokazania."""
+    out = []
+    for wz, n in ((r"TPAGE\(TTL=(\d+)", "Strony razem"), (r"TPAGE\([^)]*COPY=(\d+)", "Kopie"), (r"SC\(TTL=(\d+)", "Skany"),
+                  (r"P_ON\(S=(\d+)", "Włączenia"), (r"D CLR=(\d+)", "Wcześniejsze zerowania")):
+        m = re.search(wz, t)
+        if m:
+            out.append({"n": n, "v": int(m[1])})
+    bledy = re.findall(r"ER\d=(\w{4}),(\d{4}/\d\d/\d\d)", t)
+    if bledy:
+        out.append({"n": "Ostatnie błędy", "v": ", ".join(f"{k} ({d})" for k, d in bledy[:4])})
+    return out
+
+
 class Serwis:
     """Sesja serwisowa. `port` ma metody wyslij(ramka) i odbierz(nagłówek, ile)."""
 
@@ -173,7 +192,7 @@ class Serwis:
         self.p.odbierz(b"\x86\0\0", 64)
         self._polecenie(PYTANIE)
         surowe, jawne, puste, koniec = b"", b"", 0, time.monotonic() + 15
-        while time.monotonic() < koniec and puste < 400:
+        while time.monotonic() < koniec and puste < (120 if b"DL=" in jawne else 400):
             b = self.p.odbierz(b"\x86\0\0", 64)
             if not b:
                 puste += 1
@@ -182,12 +201,12 @@ class Serwis:
             puste, surowe = 0, surowe + b
             while len(surowe) >= 20:
                 jawne, surowe = jawne + odszyfruj(surowe[:20], self.k), surowe[20:]
-            if re.search(rb"DL=\d+\D", jawne):
-                break
         t = "".join(chr(x) if 32 <= x < 127 or x == 10 else " " for x in jawne)
-        d, dl = re.search(r"\bD=\s*([\d.]+)", t), re.search(r"DL=\s*(\d+)", t)
-        m = re.search(r"\bG\d{4}\b", t)
-        return {"tekst": t.strip(), "model": m[0] if m else "", "procent": float(d[1]) if d else None,
+        d, dl = re.search(r"\bD=\s*(\d+\.\d+)", t), re.search(r"DL=\s*(\d+)", t)
+        m, sn, fw = re.search(r"\bG\d{4}\b", t), re.search(r"SN=(\S+)", t), re.search(r"\bV(\d\.\d{3})\b", t)
+        model, fw = m[0] if m else "", fw[1] if fw else None
+        wolno = model in ZEROWANIE and bool(d) and ZEROWANIE[model] in (None, fw)
+        return {"tekst": t.strip(), "model": model, "serial": sn[1] if sn else None, "firmware": fw, "zerowanie": wolno, "procent": float(d[1]) if d else None,
                 "surowy": int(dl[1]) if dl else None}
 
     def zeruj(self):
@@ -195,6 +214,7 @@ class Serwis:
             if not self.p.odbierz(b"\x86\0\0", 64):
                 break
         self._polecenie(WYBOR)
-        self._odpowiedz()
+        if self._odpowiedz()[:2] != b"\x10\x00":
+            return False  # bez zgody na wybór licznika niczego nie zapisujemy
         self._polecenie(ZERUJ)
-        return self._odpowiedz()[:3] == b"\x0d\x00\x00"
+        return self._odpowiedz()[:2] == b"\x0d\x00"

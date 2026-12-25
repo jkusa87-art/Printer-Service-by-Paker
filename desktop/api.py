@@ -89,6 +89,9 @@ class Api:
     def _licz(self, a, b):
         self._postep = [a, b]
 
+    def zbadaj(self):
+        return self._rob(lambda: self._epson().zbadaj())
+
     def konserwuj(self, co, haslo=""):
         return self._rob(lambda: self._wybrana().konserwuj(str(co), str(haslo or "")))
 
