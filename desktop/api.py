@@ -8,7 +8,8 @@ import webbrowser
 
 import folder
 import modele
-from drukarka import Blad, Drukarka, kopie, szukaj_sieci, szukaj_usb
+from drukarka import Blad, Drukarka, kopie, rozpoznaj_ip, szukaj_sieci, szukaj_usb
+from inne import Inna
 from wersja import WERSJA
 
 log = logging.getLogger("serwis")
@@ -39,6 +40,11 @@ class Api:
         finally:
             self._blokada.release()
 
+    def _epson(self):
+        if not isinstance(self._wybrana(), Drukarka):
+            raise Blad("brak_zerowania")
+        return self._d
+
     def _wybrana(self):
         if not self._d:
             raise Blad("brak_polaczenia")
@@ -55,7 +61,7 @@ class Api:
             lista = szukaj_sieci() if siec else szukaj_usb()
             for c in lista:
                 self._cele[c["typ"] + ":" + c["id"]] = c
-            return [{k: c[k] for k in ("typ", "id", "nazwa", "opis")} for c in lista]
+            return [{k: c[k] for k in ("typ", "id", "nazwa", "opis", "marka")} for c in lista]
         return self._rob(f)
 
     def polacz(self, typ, ident):
@@ -63,18 +69,32 @@ class Api:
             if self._d:
                 self._d.zamknij()
                 self._d = None
-            cel = {"typ": typ, "id": ident} if typ in ("lan", "test") else self._cele.get(f"usb:{ident}")
+            if typ == "test":
+                cel = {"typ": typ, "id": ident}
+            elif typ == "ip":  # adres wpisany ręcznie: najpierw sprawdzamy markę
+                if not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", str(ident)) or any(int(x) > 255 for x in ident.split(".")):
+                    raise Blad("zly_adres")
+                cel = rozpoznaj_ip(ident)
+            else:
+                cel = self._cele.get(f"{typ}:{ident}")
             if not cel:
                 raise Blad("brak_polaczenia")
-            self._d = Drukarka(cel, postep=self._licz)
-            return self._d.czytaj()
+            self._cele[cel["typ"] + ":" + cel["id"]] = cel
+            d = Drukarka(cel, postep=self._licz) if cel["typ"] in ("usb", "lan", "test") else Inna(cel, Blad)
+            wynik = d.czytaj()
+            self._d = d
+            return {**wynik, "id": cel["id"]}
         return self._rob(f)
 
     def _licz(self, a, b):
         self._postep = [a, b]
 
+    def konserwuj(self, co, haslo=""):
+        return self._rob(lambda: self._wybrana().konserwuj(str(co), str(haslo or "")))
+
     def model(self, nazwa):
         def f():
+            self._epson()
             self._wybrana().ustaw_model(nazwa or None)
             return self._d.czytaj()
         return self._rob(f)
@@ -83,7 +103,7 @@ class Api:
         return self._rob(lambda: self._wybrana().czytaj())
 
     def kopia(self):
-        return self._rob(lambda: {"plik": self._wybrana().kopia(folder.gotowy())[0].name})
+        return self._rob(lambda: {"plik": self._epson().kopia(folder.gotowy())[0].name})
 
     def zeruj(self, potwierdzone):
         def f():
@@ -93,10 +113,10 @@ class Api:
         return self._rob(f)
 
     def odblokuj(self):
-        return self._rob(lambda: self._wybrana().odblokuj())
+        return self._rob(lambda: self._epson().odblokuj())
 
     def przywroc(self, plik):
-        return self._rob(lambda: self._wybrana().przywroc(folder.gotowy(), str(plik)))
+        return self._rob(lambda: self._epson().przywroc(folder.gotowy(), str(plik)))
 
     def kopie(self):
         return kopie(folder.biezacy())

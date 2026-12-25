@@ -1,6 +1,16 @@
 # Serwis Drukarek by Paker
 
-Program serwisowy do drukarek Epson: pokazuje stan, tusze i liczniki zużytego tuszu, robi kopię pamięci drukarki i zeruje licznik poduszek (pochłaniacza). Wersja testowa.
+Program serwisowy do drukarek, tylko do własnego użytku. Wersja testowa.
+
+| Marka | Co działa |
+|---|---|
+| Epson | odczyt, kopia pamięci, zerowanie licznika poduszek, test dysz, czyszczenie głowicy (USB i sieć) |
+| Canon | odczyt przez sieć; test dysz i czyszczenie przez USB (161 modeli); zerowanie 5B00 serii G6000 w trybie serwisowym |
+| HP | odczyt przez sieć, liczniki stron i zacięć, test dysz, czyszczenie |
+| Brother | odczyt przez sieć: toner, bęben, pas, fuser, strony; instrukcja zerowania z panelu |
+| inne | odczyt przez sieć: toner lub tusz, strony, numer seryjny, błędy |
+
+Dla drukarek Epson:
 
 - połączenie kablem USB (na Windows bez zmiany sterownika) albo przez sieć,
 - rozpoznaje model, a zapis blokuje, gdy wybrany model nie pasuje do drukarki,

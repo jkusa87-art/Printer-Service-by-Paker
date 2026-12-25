@@ -1,9 +1,10 @@
-Poprawka zerowania dla nowszych modeli.
+Obsługa wszystkich marek.
 
-- dodany brakujący krok kończący zerowanie (rodzina L3210 / L3250 / L1210 / L5290 / ET-2400 / ET-28xx / ET-4800 oraz ET-2850 i L4260); bez niego drukarka mogła dalej zgłaszać pełne poduszki
-- rozpoznawanie nazw zbiorczych, np. „XP-402 403 405 406”, i pełnych nazw, np. „Stylus Photo R280”
-- nowy model EP-M476T, zmierzone limity ET-282x, ET-2870 i L1800
-- podpowiedzi przy braku połączenia przez USB
+- **Każda marka przez sieć:** toner lub tusz, strony, numer seryjny, błędy, komunikat z ekranu
+- **Epson:** test dysz i czyszczenie głowicy, liczniki stron, zerowanie dla 1329 modeli (było 873); w 308 z nich baza zna tylko licznik płyty i program to pokazuje
+- **Canon:** test dysz i czyszczenie przez USB (161 modeli), odczyt i zerowanie licznika 5B00 serii G6000 w trybie serwisowym (próbne)
+- **HP:** test dysz, czyszczenie, wydruk konfiguracji, licznik stron i zacięć
+- **Brother:** toner, bęben, pas, fuser i strony do wymiany
+- instrukcje zerowania z panelu: Brother, Canon, HP
 
-Drukarkę wyzerowaną wersją 0.9.0, która nadal zgłasza pełne poduszki, wyzeruj jeszcze raz tą wersją.
-Sprawdzone na symulatorze, jeszcze nie na prawdziwej drukarce.
+Nowe teksty są po polsku i angielsku. Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.

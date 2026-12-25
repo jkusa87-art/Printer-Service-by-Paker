@@ -52,18 +52,29 @@ def _wczytaj():
             parm["write_key"] = g["wkey1"].encode("latin-1")
         elif g.get("wkey"):
             parm["write_key"] = bytes(0 if b == 0 else b - 1 for b in g["wkey"].encode("latin-1"))
-        reset, pary = {}, []
+        reset, pary, plyta = {}, [], False
         for m in g.get("mem", []):
             if "waste counter" not in m.get("desc", "").lower():
                 continue
             adr = m["addr"]
             wart = m.get("reset") or [0] * len(adr)
-            if not isinstance(wart, list) or len(wart) != len(adr) or "min" in m:
-                reset = {}  # opis, którego nie rozumiemy na pewno: model zostaje bez zerowania
+            # "min" to najmniejsza dozwolona wartość licznika. Bierzemy model tylko wtedy, gdy podane
+            # bajty zapisują dokładnie tę liczbę; inaczej zostaje bez zerowania.
+            zgodne = "min" not in m or (isinstance(m.get("reset"), list) and len(adr) == 2 and
+                                        m["min"] in (wart[0] | wart[1] << 8, wart[0] << 8 | wart[1]))
+            if not isinstance(wart, list) or len(wart) != len(adr) or not zgodne:
+                reset = {}
                 break
             reset.update(zip(adr, wart))
             if "reset" not in m and len(adr) == 2:
                 pary.append(list(adr))
+        if not reset and not any("waste counter" in m.get("desc", "").lower() for m in g.get("mem", [])):
+            # Modele, w których baza zna tylko licznik płyty (druk bez marginesów).
+            for m in g.get("mem", []):
+                w = m.get("reset") or [0] * len(m["addr"])
+                if "platen" in m.get("desc", "").lower() and "min" not in m and isinstance(w, list) and len(w) == len(m["addr"]):
+                    reset.update(zip(m["addr"], w))
+            plyta = bool(reset)
         if reset:
             parm["raw_waste_reset"] = reset
         # Procenty: tylko gdy wszystkie dokładnie opisane modele z tej samej
@@ -75,9 +86,12 @@ def _wczytaj():
             if opisy and all(o == opisy[0] for o in opisy) and all(a in reset for a in opisy[0]["oids"]):
                 szac[licz] = opisy[0]
         parm.update(szac)
+        opisy = [z.get("stats") for z in znane]
+        if opisy and opisy[0] and all(o == opisy[0] for o in opisy):
+            parm["stats"] = opisy[0]
         for n in nazwy:
             if n not in baza:
-                baza[n] = {"zrodlo": "reinkpy", "parm": parm, "szacunek": bool(szac), "pary": pary}
+                baza[n] = {"zrodlo": "reinkpy", "parm": parm, "szacunek": bool(szac), "pary": pary, "plyta": plyta}
     # EP-M476T: sprawdzony od początku do końca na prawdziwej drukarce (projekt padzero).
     wzor = baza["ET-4800"]["parm"]
     baza.setdefault("EP-M476T", {"zrodlo": "padzero", "parm": {k: v for k, v in wzor.items() if k != "stats"}, "szacunek": False})

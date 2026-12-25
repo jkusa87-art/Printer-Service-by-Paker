@@ -12,7 +12,9 @@ import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import inne
 import modele
+import usbwin
 import epson_print_conf as silnik
 from epson_usb_bridge import usb_printer
 
@@ -43,9 +45,15 @@ def szukaj_usb():
         if klucz[0] != pierwszy:
             continue
         nazwa = next((getattr(u, "product", None) for u in urz if getattr(u, "product", None)), None)
-        out.append({"typ": "usb", "id": klucz[1], "nazwa": nazwa or "Epson USB", "opis": silnik._usb_identity(urz[0]),
+        if not nazwa and usbwin.WIN:
+            try:
+                with usbwin.Port(urz[0].path) as p:
+                    nazwa = usbwin.rozbij_id(p.ioctl(usbwin.IOCTL_ID, b"", 1024)[2:].decode("latin-1"))["model"]
+            except OSError:
+                pass
+        out.append({"typ": "usb", "marka": "Epson", "id": klucz[1], "nazwa": nazwa or "Epson USB", "opis": silnik._usb_identity(urz[0]),
                     "sciezki": [[u.backend, u.path] for u in urz]})
-    return out
+    return out + usbwin.lista()
 
 
 def _model_snmp(ip):
@@ -56,14 +64,23 @@ def _model_snmp(ip):
         return None
 
 
+def rozpoznaj_ip(ip):
+    try:
+        w = inne.przedstaw(ip)
+    except Exception as e:
+        log.info("snmp %s: %s", ip, e)
+        return None
+    if not w:
+        return None
+    marka, nazwa = w
+    return {"typ": "lan" if marka == "Epson" else "snmp", "id": ip, "marka": marka, "nazwa": nazwa, "opis": ip}
+
+
 def _sprawdz_ip(ip):
     for port in PORTY:
         try:
             with socket.create_connection((ip, port), timeout=0.8):
-                m = _model_snmp(ip)
-                if m and "epson" in m.lower():
-                    return {"typ": "lan", "id": ip, "nazwa": m, "opis": ip}
-                return None
+                return rozpoznaj_ip(ip)
         except OSError:
             continue
     return None
@@ -100,6 +117,24 @@ def _symulator(zablokowana=False):
                       device_id=b"MFG:EPSON;CMD:ESCPL2,BDC,D4;MDL:L3210 Series;CLS:PRINTER;DES:EPSON L3210 Series;",
                       eeprom={**k, 256: 0x41}, eeprom_locked=zablokowana,
                       status_extras=((0x0F, bytes([3, 1, 0, 62, 3, 1, 48, 5, 2, 35, 4, 3, 71])),))
+
+
+# ───── konserwacja Epson: strumień sprawdzony na ET-2820 (epson-reset), zgodny z escputil ─────
+_WYJSCIE = bytes.fromhex("0000001B01") + b"@EJL 1284.4\n@EJL     \n" + b"\x1b@\x1b@"
+_POCZATEK, _KONIEC = b"\x1b(R\x08\0\0REMOTE1", bytes.fromhex("1B0000001B000C1B001B00")
+KONSERWACJA = {"dysze": bytes.fromhex("5649020000004E43020000104E4302000000"),
+               "czyszczenie": bytes.fromhex("434802000000"), "mocne": bytes.fromhex("434802000010")}
+
+
+def strumien(co):
+    return _WYJSCIE + _POCZATEK + KONSERWACJA[co] + _KONIEC
+
+
+STATY = {"Manual cleaning counter": "Czyszczenia ręczne", "Timer cleaning counter": "Czyszczenia automatyczne",
+         "Power cleaning counter": "Czyszczenia mocne", "Total print pass counter": "Przebiegi głowicy",
+         "Total print page counter": "Strony razem", "Total print page counter - Color": "Strony kolorowe",
+         "Total print page counter - Black": "Strony czarno-białe", "Total print page counter - Blank": "Strony puste",
+         "Total print page counter - duplex": "Dupleks", "Total scan counter": "Skany", "Total scan counter % (ADF)": "Skany z podajnika"}
 
 
 class Drukarka:
@@ -153,16 +188,16 @@ class Drukarka:
                 if self._czyta(p):
                     if zapas:
                         zapas[0].close()
-                    self.p, self.nazwa = p, nazwa
+                    self.p, self.nazwa, self.sciezka = p, nazwa, (backend, sciezka)
                     return
             if nazwa and not zapas:
-                zapas = (p, nazwa)
+                zapas = (p, nazwa, (backend, sciezka))
             else:
                 p.close()
         if not zapas:
             raise Blad("brak_polaczenia", "\n".join(bledy))
         # Windows wpuszcza do interfejsu jeden program naraz, więc otwieramy go od nowa.
-        self.p, self.nazwa = zapas
+        self.p, self.nazwa, self.sciezka = zapas
 
     @staticmethod
     def _czyta(p):
@@ -190,17 +225,63 @@ class Drukarka:
     def czytaj(self):
         if not self.model:
             st = self._stan()
-            return {**self._opis(), **st, "pamiec": False, "zerowanie": False, "liczniki": []}
+            return {**self._opis(), **st, "pamiec": False, "zerowanie": False, "liczniki": [], "strony": [],
+                    "konserwacja": list(KONSERWACJA)}
         st = self._stan()
         komorki = modele.komorki(self.model)
         self.serial = st["serial"]
         dostep = bool(komorki) and self._czyta(self.p)
-        return {**self._opis(), **st, "pamiec": dostep,
+        return {**self._opis(), **st, "pamiec": dostep, "plyta": bool(modele.BAZA[self.model].get("plyta")),
+                "strony": self._strony() if dostep else [], "konserwacja": list(KONSERWACJA),
                 "zerowanie": dostep and modele.mozna_zerowac(self.model),
                 "liczniki": self._liczniki() if dostep else []}
 
+    def _strony(self):
+        out = []
+        for n, adresy in (self.p.parm.get("stats") or {}).items():
+            if n not in STATY:
+                continue
+            b = [self._bajt(a) for a in adresy]
+            # adresy są podane od najstarszego bajtu
+            if None not in b and any(x != 0xFF for x in b):
+                out.append({"n": STATY[n], "v": int.from_bytes(bytes(b), "big")})
+        return out
+
+    # ── konserwacja ──
+    def konserwuj(self, co, haslo=""):
+        if co not in KONSERWACJA:
+            raise Blad("brak_operacji")
+        st = self._stan()
+        # Bez odpowiedzi o stanie niczego nie wysyłamy: drukarka mogłaby wydrukować polecenie jako tekst.
+        if st["gotowa"] is None:
+            raise Blad("brak_polaczenia")
+        if not st["gotowa"] or st["blad"]:
+            raise Blad("nie_gotowa", st["blad"] or st["stan"])
+        if co != "dysze" and self.model and self._czyta(self.p) and any((x["procent"] or 0) >= 100 for x in self._liczniki()):
+            raise Blad("pelne_poduszki")
+        if self.cel["typ"] == "test":
+            return {}
+        if self.cel["typ"] == "lan":
+            ok = self.p.print_check_nozzles() if co == "dysze" else self.p.print_clean_nozzles(0, power_clean=co == "mocne")
+            if not ok:
+                raise Blad("operacja")
+            return {}
+        from epson_usb.backends import open_transport
+        self.p.usb.close()
+        t = open_transport(device=self.sciezka[1], backend=self.sciezka[0])
+        try:
+            dane, n = strumien(co), 0
+            while n < len(dane):
+                ile = t.write(dane[n:], 10000)
+                if ile <= 0:
+                    raise Blad("operacja")
+                n += ile
+        finally:
+            t.close()
+        return {}
+
     def _opis(self):
-        return {"nazwa": self.nazwa, "model": self.model, "wykryty": self.wykryty, "typ": self.cel["typ"],
+        return {"nazwa": self.nazwa, "model": self.model, "wykryty": self.wykryty, "typ": self.cel["typ"], "marka": "Epson",
                 "zrodlo": modele.BAZA[self.model]["zrodlo"] if self.model else None}
 
     def _stan(self):

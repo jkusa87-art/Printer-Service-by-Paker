@@ -8,6 +8,10 @@ Składniki obce
 | padzero | autorzy padzero | AGPL-3.0 | dane modelu EP-M476T |
 | epson-reset | nl.rlabs i współautorzy | AGPL-3.0 | zmierzone limity liczników |
 | [Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) | RxNaison i współautorzy | Apache-2.0 | lista modeli z krokiem kończącym zerowanie |
+| [canon-universal-driver](https://github.com/danielmagne/canon-universal-driver) | noble6, danielmagne i współautorzy | GPL-3.0-or-later | `desktop/silnik/canon.json`, polecenia IVEC w `desktop/canon.py` (zmienione) |
+| [canon-megatank-reset](https://github.com/Jesssullivan/canon-megatank-reset), [canon-g6000-win](https://github.com/Frelsi778877/canon-g6000-win) | Jess Sullivan; Michael | zlib | protokół serwisowy w `desktop/canon.py` (zmieniony) |
+| [brother](https://github.com/bieniu/brother) | Maciej Bieniek | Apache-2.0 | oznaczenia pól w `desktop/inne.py` |
+| [hp-printer-maintenance](https://github.com/YannKr/hp-printer-maintenance) | autorzy hpmaint | MIT | polecenia HP w `desktop/inne.py` |
 | pysnmp-sync-adapter, PyPrintLpr, epson_escp2 | Ircama | EUPL-1.2 | biblioteki |
 | pysnmp, pyasn1 | LeXtudio, Ilya Etingof | BSD-2-Clause | biblioteki |
 | PyYAML | Kirill Simonov i współautorzy | MIT | biblioteka |

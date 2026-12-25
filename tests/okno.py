@@ -50,6 +50,13 @@ with sync_playwright() as pw:
     miesci_sie(p, "start")
     p.click("#demo")
     p.wait_for_selector("#view:not([hidden])")
+    p.click("#maint button:first-child")
+    p.click("#yes")
+    p.wait_for_selector("#msg:not(.bad):not([hidden])")
+    p.click("#maint button:nth-child(2)")
+    p.click("#yes")
+    p.wait_for_selector("#msg.bad")
+    p.click("#msg button")
     assert "100" in p.inner_text("#waste")
     zrzut(p, "2-drukarka")
     p.click("#reset")
@@ -87,6 +94,27 @@ with sync_playwright() as pw:
     p.wait_for_timeout(300)
     assert "kopie" in p.inner_text("#paker-set")
     zrzut(p, "5-ustawienia")
+    # inna marka: udawany odczyt SNMP i lista poleceń HP
+    import inne
+    p.keyboard.press("Escape")
+    inne.snmp = lambda *x, **k: {inne.O_NAZWA: b"HP ENVY Photo 7800 series", inne.O_SERIAL: b"TH1234", inne.O_STAN: 3, inne.O_BLEDY: b"\0",
+                                 **{f"{inne.O_MATER}.{c}.1.{i}": v for i, (n, l) in enumerate([(b"black ink", 60), (b"tri-color ink", 25)], 1)
+                                    for c, v in ((6, n), (8, 100), (9, l), (4, 3))}}
+    inne.hp_operacje = lambda ip: {"dysze": "x", "czyszczenie": "y", "mocne": "z", "raport": "r"}
+    inne.hp_licznik = lambda ip: [{"n": "Strony razem", "v": 12345}, {"n": "Zacięcia papieru", "v": 7}]
+    p.fill("#ip", "192.168.1.50")
+    p.press("#ip", "Enter")
+    p.wait_for_function("document.querySelector('#pname').innerText.includes('HP ENVY')")
+    assert p.locator("#maint button").count() == 4 and "12" in p.inner_text("#data") and not p.is_visible("#reset")
+    zrzut(p, "7-hp")
+    miesci_sie(p, "hp")
+    p.click("#maint button:nth-child(2)")
+    assert p.is_visible("#hpPass")
+    p.keyboard.press("Escape")
+    p.click("#guide")
+    p.click("details summary")
+    zrzut(p, "8-instrukcje")
+    p.keyboard.press("Escape")
     for j in "en pl de fr es it pt nl cs sk uk ru tr zh".split():
         for w, h in ((1100, 720), (430, 780)):
             q = strona(b, w, h, j, "dark" if w == 430 else "light")
