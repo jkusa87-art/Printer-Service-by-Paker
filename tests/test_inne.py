@@ -283,3 +283,32 @@ def test_badanie_zablokowanej_nic_nie_znajduje():
     c = dr._symulator(zablokowana=True)
     c.device_id = b"MDL:L99999 Series;"
     assert dr.Drukarka({"typ": "test", "id": "t", "config": c}).zbadaj() == []
+
+
+def test_brother_czyszczenie_przez_siec(monkeypatch):
+    import socket
+    odebrane = []
+    s = socket.create_server(("127.0.0.1", 0))
+
+    def f():
+        for _ in range(2):
+            c, _a = s.accept()
+            b = b""
+            while x := c.recv(1024):
+                b += x
+            odebrane.append(b)
+    w = threading.Thread(target=f, daemon=True)
+    w.start()
+    monkeypatch.setattr(inne, "BR_PORT", s.getsockname()[1])
+    nazwa = [b"Brother DCP-T720DW"]
+    monkeypatch.setattr(inne, "snmp", lambda *a, **k: {inne.O_NAZWA: nazwa[0], inne.O_STAN: 3, inne.O_BLEDY: b"\0"})
+    d = inne.Inna({"typ": "snmp", "id": "127.0.0.1", "marka": "Brother"}, dr.Blad)
+    assert d.czytaj()["konserwacja"] == ["dysze", "czyszczenie", "mocne", "najmocniejsze"]
+    d.konserwuj("dysze")
+    d.konserwuj("mocne")
+    w.join(5)
+    assert odebrane == [b"\x1b%-12345X@PJL EXECUTE PINCHKPRINT\r\n\x1b%-12345X", b"\x1b%-12345X@PJL EXECUTE POWERPURGE=ALL\r\n\x1b%-12345X"]
+    nazwa[0] = b"Brother HL-L2350DW"  # laserowa nie ma głowicy
+    assert not d.czytaj()["konserwacja"]
+    with pytest.raises(dr.Blad):
+        d.konserwuj("czyszczenie")

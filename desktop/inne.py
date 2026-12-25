@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import re
+import socket
 import ssl
 import urllib.error
 import urllib.request
@@ -218,12 +219,21 @@ def hp_licznik(ip):
     return out
 
 
+# Polecenia PJL Brothera dla atramentowych (port 9100). Zna je panel „printers” (wryayusf17); autor podaje DCP-T720DW.
+BR_PJL = {"dysze": "PINCHKPRINT", "czyszczenie": "NORMALPURGE=ALL", "mocne": "POWERPURGE=ALL", "najmocniejsze": "SUPERPOWERPURGE=ALL"}
+BR_PORT = 9100
+
+
+def brother_atrament(nazwa):
+    return bool(re.search(r"\b(DCP|MFC|HL)-[JT]\d", nazwa, re.I))
+
+
 class Inna:
     """Ten sam zestaw metod co Drukarka, dla innych marek."""
 
     def __init__(self, cel, blad):
         self.cel, self.Blad = cel, blad
-        self.ops, self._hp, self.canon = [], {}, None
+        self.ops, self._hp, self._br, self.canon = [], {}, False, None
         self.ip = cel["id"] if cel["typ"] == "snmp" else None
 
     def zamknij(self):
@@ -256,6 +266,9 @@ class Inna:
             self._hp = hp_operacje(self.ip)
             r["konserwacja"] = list(self._hp)
             r["strony"] = hp_licznik(self.ip) or r["strony"]
+        self._br = marka == "Brother" and brother_atrament(nazwa)
+        if self._br:
+            r["konserwacja"] = list(BR_PJL)
         return r
 
     def _z_usb(self):
@@ -292,6 +305,13 @@ class Inna:
                 _hp(self.ip, "/DevMgmt/InternalPrintDyn.xml", tresc, haslo, 20)
             except urllib.error.HTTPError as e:
                 raise self.Blad("haslo" if e.code in (401, 403) else "operacja", f"HTTP {e.code}")
+            except OSError as e:
+                raise self.Blad("brak_polaczenia", e)
+            return {}
+        if self._br:
+            try:
+                with socket.create_connection((self.ip, BR_PORT), timeout=8) as s:
+                    s.sendall(f"\x1b%-12345X@PJL EXECUTE {BR_PJL[co]}\r\n\x1b%-12345X".encode())
             except OSError as e:
                 raise self.Blad("brak_polaczenia", e)
             return {}

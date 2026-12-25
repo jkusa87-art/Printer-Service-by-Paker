@@ -7,7 +7,7 @@ Program serwisowy do drukarek, tylko do własnego użytku. Wersja testowa.
 | Epson | odczyt, kopia pamięci, zerowanie licznika poduszek, test dysz, czyszczenie głowicy (USB i sieć) |
 | Canon | odczyt przez sieć; test dysz i czyszczenie przez USB (161 modeli); zerowanie 5B00 serii G6000 i G7000 (oprogramowanie 1.050) w trybie serwisowym |
 | HP | odczyt przez sieć, liczniki stron i zacięć, test dysz, czyszczenie |
-| Brother | odczyt przez sieć: toner, bęben, pas, fuser, strony; instrukcja zerowania z panelu |
+| Brother | odczyt przez sieć: toner, bęben, pas, fuser, strony; test dysz i czyszczenie w atramentowych (DCP-T, DCP-J, MFC-J) przez sieć; instrukcja zerowania z panelu |
 | inne | odczyt przez sieć: toner lub tusz, strony, numer seryjny, błędy |
 
 Dla drukarek Epson:
