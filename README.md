@@ -24,6 +24,14 @@ Dla drukarek Epson:
 
 **Zerowanie nie opróżnia poduszek.** Najpierw je wymień lub wyczyść, inaczej tusz może wylać się z drukarki.
 
+## Diagnoza, sterowniki i oprogramowanie
+
+- **Diagnoza usterek** (po polsku i angielsku): wady wydruku z rysunkami, zacięcia według miejsca, hałasy, łączność; przy każdym objawie przyczyny od najczęstszej,
+- wyszukiwarka kodów błędów Epson, Canon, HP i Brother; kody z dziennika drukarki można kliknąć,
+- odstęp śladów: wpisujesz odległość w milimetrach, program wskazuje wałek o takim obwodzie,
+- drukarki i wersje sterowników w Windows, przejście na stronę producenta, czyszczenie zawieszonej kolejki,
+- aktualizacja oprogramowania drukarek HP i Brother przez sieć; przy pozostałych markach program odsyła do producenta.
+
 ## Modele
 
 Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki, a „Znajdź licznik” porównuje trzy odczyty pamięci między czyszczeniami głowicy i pokazuje komórki, które rosły. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.

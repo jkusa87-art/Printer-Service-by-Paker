@@ -70,7 +70,7 @@
     $('pname').textContent = r.nazwa; $('model').parentNode.parentNode.hidden = !!r.inna; $('wasteBox').hidden = !!r.inna && !r.liczniki.length; $('model').value = r.model || '';
     $('serial').textContent = r.serial || '–'; $('firmware').textContent = r.firmware || '–';
     var zle = r.gotowa === false || !!r.blad;
-    $('state').textContent = r.gotowa == null ? D(r.stan) || '–' : zle ? (r.inna && D(r.blad)) || T('attention') : T('ready');
+    stanKod(r); $('state').textContent = r.gotowa == null ? D(r.stan) || '–' : zle ? (r.inna && D(r.blad)) || T('attention') : T('ready');
     $('state').title = [r.stan, D(r.blad)].filter(Boolean).join(' · '); $('state').className = zle ? 'bad' : '';
     $('badge').textContent = r.typ === 'test' ? T('sim') : T(r.typ); $('badge').className = r.typ === 'test' ? 'sim' : '';
     var n = r.inna ? (r.typ === 'canonserwis' && r.zerowanie ? T('exp') : '') : r.plyta && r.zerowanie ? T('plyta') : !r.model ? T('unknown') : r.wykryty && r.wykryty !== r.model && !r.pamiec ? T('e_inny_model', { x: r.wykryty }) : !r.pamiec && modele[r.model] ? T('locked') : !r.zerowanie ? T('noReset') : '';
@@ -86,7 +86,7 @@
     var k = $('ink'); k.textContent = ''; $('inkBox').hidden = !r.tusze.length;
     r.tusze.forEach(function (t) { k.appendChild(pasek(D(t.kolor), t.poziom, t.poziom + '%', kolor(t.kolor))); });
     var da = $('data'); da.textContent = ''; $('dataBox').hidden = !(r.strony || []).length;
-    (r.strony || []).forEach(function (x) { var d = el('div'); d.appendChild(el('span', 'muted', D(x.n))); d.appendChild(el('b', '', typeof x.v === 'number' ? x.v.toLocaleString(document.documentElement.lang) : D(x.v))); da.appendChild(d); });
+    (r.strony || []).forEach(function (x) { var d = el('div'); d.appendChild(el('span', 'muted', D(x.n))); if (/^Kody błędów/.test(x.n)) { d.appendChild(kody(x)); da.appendChild(d); return; } d.appendChild(el('b', '', typeof x.v === 'number' ? x.v.toLocaleString(document.documentElement.lang) : D(x.v))); da.appendChild(d); });
     var mb = $('maint'); mb.textContent = ''; $('maintBox').hidden = !(r.konserwacja || []).length;
     (r.konserwacja || []).forEach(function (k) { var b = el('button', '', T('op_' + k)); b.type = 'button'; b.onclick = function () { konserwuj(k); }; mb.appendChild(b); });
     $('reset').hidden = !!r.inna && r.typ !== 'canonserwis'; $('backup').hidden = !!r.inna;
@@ -221,12 +221,91 @@
     var i = document.documentElement.lang === 'pl' ? 0 : 1, d = el('details'), o = el('ol');
     d.appendChild(el('summary', '', x.marka + ' – ' + x.t[i])); x.k[i].forEach(function (t) { o.appendChild(el('li', '', t)); }); d.appendChild(o); $('guideList').appendChild(d);
   });
+  /* Diagnoza usterek i kody błędów (wiedza.js). */
+  var PL = document.documentElement.lang === 'pl' ? 0 : 1, grupa = 'laser';
+  function kody(x) {
+    var s = el('span', 'kody'), marka = /skanera/.test(x.n) ? 'Epson skaner' : /drukarki/.test(x.n) ? 'Epson' : '';
+    String(x.v).split(', ').forEach(function (k) { var b = el('button', '', k); b.type = 'button'; b.onclick = function () { diagnoza(k, marka); }; s.appendChild(b); }); return s;
+  }
+  function stanKod(r) {
+    var m = r.marka === 'Canon' && /^([0-9A-Z]{4})\b/.exec(r.blad || ''), s = $('state'); s.style.cursor = m ? 'pointer' : ''; s.style.textDecoration = m ? 'underline' : '';
+    s.onclick = m ? function () { diagnoza(m[1], 'Canon'); } : null;
+  }
+  /* Małe rysunki kartek pokazujące objaw. */
+  function rysunek(r) {
+    var linie = function (k, w, x) { var s = '', i; for (i = 0; i < 7; i++) s += '<path d="M' + (x || 6) + ' ' + (9 + i * 7) + 'h' + (i % 3 === 2 ? 20 : 32) + '" stroke="' + (k || '#667') + '" stroke-width="' + (w || 2.4) + '"/>'; return s; }, T0 = linie();
+    var p = { pion: T0 + '<path d="M14 0v58M31 0v58" stroke="#000" stroke-width="1.6"/>', bialepion: T0 + '<path d="M24 0v58" stroke="#fff" stroke-width="7"/>', powtorka: T0 + '<g fill="#000"><circle cx="36" cy="8" r="2.4"/><circle cx="36" cy="29" r="2.4"/><circle cx="36" cy="50" r="2.4"/></g>',
+      tlo: '<path d="M0 0h44v58H0z" fill="#c9cbd0"/>' + T0, blady: linie('#cfd3da'), czarna: '<path d="M0 0h44v58H0z" fill="#111"/>', pusta: '', scieranie: T0 + '<path d="M8 20q14-8 26 2M10 38q12 8 24-2" stroke="#889" stroke-width="5" fill="none" opacity=".45"/>',
+      duch: linie() + '<g transform="translate(3 4)" opacity=".3">' + T0 + '</g>', tyl: '<g opacity=".25">' + T0 + '</g><path d="M4 14h36M4 40h36" stroke="#777" stroke-width="4" opacity=".6"/>', kolory: linie('#12a5d8') + '<g transform="translate(1.6 1.4)" opacity=".7">' + linie('#d8308c') + '</g>',
+      bok: '<g opacity=".25">' + T0 + '</g><path d="M6 9h14M6 16h14M6 23h14M6 30h14M6 37h14M6 44h14M6 51h14" stroke="#334" stroke-width="2.6"/>', poziom: T0 + '<path d="M0 12h44M0 31h44M0 50h44" stroke="#000" stroke-width="2.6"/>',
+      przerwy: '<path d="M6 8h32v42H6z" fill="#456"/><path d="M6 14h32M6 21h32M6 33h32M6 44h32" stroke="#fff" stroke-width="1.4"/>', brakkoloru: '<path d="M6 8h8v42H6z" fill="#111"/><path d="M14 8h8v42h-8z" fill="#12a5d8"/><path d="M22 8h8v42h-8z" fill="none" stroke="#d8308c" stroke-dasharray="2 2"/><path d="M30 8h8v42h-8z" fill="#e8b800"/>',
+      zanik: '<path d="M6 8h32v14H6z" fill="#d8308c"/><path d="M6 22h32v12H6z" fill="#d8308c" opacity=".45"/><path d="M6 34h32v16H6z" fill="#d8308c" opacity=".1"/>', smugi: T0 + '<path d="M0 6l12 3M44 26l-14 4M0 48l14-4" stroke="#223" stroke-width="3" opacity=".7"/>',
+      schodki: '<path d="M14 4v9h3v9h-3v9h3v9h-3v9M28 4v9h3v9h-3v9h3v9h-3v9" stroke="#334" stroke-width="2.2" fill="none"/>', pasy: '<path d="M6 6h32v46H6z" fill="#9ab"/><path d="M6 16h32M6 28h32M6 40h32" stroke="#567" stroke-width="2.4"/>', krople: T0 + '<g fill="#145"><circle cx="13" cy="40" r="5"/><circle cx="29" cy="22" r="3.6"/><circle cx="33" cy="47" r="2"/></g>',
+      kolory2: '<path d="M6 8h16v20H6z" fill="#2a7"/><path d="M22 8h16v20H22z" fill="#a4c"/><path d="M6 28h16v22H6z" fill="#e80"/><path d="M22 28h16v22H22z" fill="#38c"/>', krzywo: '<g transform="rotate(8 22 29)">' + T0 + '</g>', zgiecia: T0 + '<path d="M0 36l12-6 9 7 11-8 12 6" stroke="#778" stroke-width="1.6" fill="none"/>' };
+    var z = { z0: '', z1: 'M4 46h14', z2: 'M14 30h16', z3: 'M26 12h14', z4: 'M8 40q-4-14 8-18' }, i = { dzwiek: 'M10 24h7l9-8v26l-9-8h-7zM31 22q5 7 0 14', prad: 'M25 8L13 32h9l-3 18 13-25h-9z', kabel: 'M22 50V24M14 24h16v-9H14zM18 15V8M26 15V8', wifi: 'M8 26q14-13 28 0M13 32q9-8 18 0M18 38q4-3 8 0M22 44v1', znaczki: 'M8 14l6 8M14 14l-6 8M20 14h8v8h-8zM34 14v8M8 34h7M20 30l8 8M28 30l-8 8M33 30q6 4 0 8', kaseta: 'M9 18h26v20H9zM14 38v5h16v-5M14 24h9' }, s;
+    if (r in z) s = '<path d="M8 20h28v22H8zM12 20V8h20v12M12 42v8h20v-8" fill="none" stroke="#889" stroke-width="1.6"/>' + (z[r] ? '<path d="' + z[r] + '" stroke="#d33" stroke-width="4" fill="none" stroke-linecap="round"/>' : '<path d="M17 25l10 10M27 25L17 35" stroke="#d33" stroke-width="2.6"/>');
+    else if (r in i) s = '<path d="' + i[r] + '" fill="none" stroke="#456" stroke-width="2" stroke-linejoin="round"/>'; else s = p[r] || '';
+    var d = el('span'); d.innerHTML = '<svg viewBox="0 0 44 58" aria-hidden="true">' + s + '</svg>'; return d.firstChild;
+  }
+  function kartaKodu(k, kod) { var d = el('div', 'karta'); d.appendChild(el('b', '', k[0].replace(' skaner', PL ? ' scanner' : ' skaner') + ' · ' + T('diagKod', { x: kod }) + ': ' + k[2][PL])); d.appendChild(el('span', '', k[3][PL])); return d; }
+  function pokazDiag(marka) {
+    var q = $('diagQ').value.trim(), l = $('diagList'), t = $('diagTabs'); l.textContent = ''; t.textContent = '';
+    ['laser', 'tusz', 'papier', 'inne', 'slady'].forEach(function (g) { var b = el('button', !q && g === grupa ? 'on' : '', T('g_' + g)); b.type = 'button'; b.onclick = function () { grupa = g; $('diagQ').value = ''; pokazDiag(); }; t.appendChild(b); });
+    if (!q && grupa === 'slady') {
+      var w = el('div', 'slady'), s = el('select'), n = el('input'), o = el('div'); n.type = 'number'; n.min = 10; n.max = 300; n.step = '0.5'; n.placeholder = 'mm'; n.setAttribute('aria-label', 'mm');
+      window.PakerOdstepy.forEach(function (x, i) { var e = el('option', '', x.m[PL]); e.value = i; s.appendChild(e); });
+      var licz = function () { o.textContent = ''; if (!+n.value) return; var r = window.PakerOdstep(+s.value, +n.value); if (!r.length) o.appendChild(el('p', 'muted', T('sladyNic'))); r.forEach(function (x) { var k = el('div', 'karta'); k.appendChild(el('b', '', x.c[PL])); k.appendChild(el('span', 'muted', x.mm + ' mm')); o.appendChild(k); }); };
+      s.onchange = n.oninput = licz; l.appendChild(el('p', '', T('sladyInfo'))); w.appendChild(s); w.appendChild(n); l.appendChild(w); o.id = 'sladyWynik'; o.style.cssText = 'display:grid;gap:8px'; l.appendChild(o); return;
+    }
+    if (q) window.PakerKod(q, marka).forEach(function (k) { l.appendChild(kartaKodu(k, q.toUpperCase())); });
+    var m = q.toLowerCase();
+    window.PakerUsterki.forEach(function (u) {
+      if (q ? m.length < 3 || (u.t[PL] + ' ' + u.p.map(function (x) { return x[PL]; }).join(' ')).toLowerCase().indexOf(m) < 0 : u.g !== grupa) return;
+      var d = el('details'), h = el('summary'), o = el('ol'); h.appendChild(rysunek(u.r)); h.appendChild(el('span', '', u.t[PL])); d.appendChild(h); u.p.forEach(function (x) { o.appendChild(el('li', '', x[PL])); }); d.appendChild(o); l.appendChild(d);
+    });
+    if (!l.firstChild) l.appendChild(el('p', 'muted', T('diagNic')));
+  }
+  function diagnoza(kod, marka) { $('diagQ').value = kod || ''; pokazDiag(marka); if (!$('diags').open) $('diags').showModal(); }
+  $('diagQ').placeholder = T('diagSzukaj'); $('diagQ').setAttribute('aria-label', T('diagSzukaj')); $('diagQ').oninput = function () { pokazDiag(); };
+  $('diag').onclick = function () { diagnoza(); };
+
+  /* Sterowniki w Windows i oprogramowanie drukarki. */
+  var STRONY = { Epson: 'https://epson.com/support', Canon: 'https://www.canon-europe.com/support/', HP: 'https://support.hp.com/drivers', Samsung: 'https://support.hp.com/drivers', Brother: 'https://support.brother.com/', Xerox: 'https://www.support.xerox.com/', Lexmark: 'https://support.lexmark.com/', Ricoh: 'https://www.ricoh.com/support/', OKI: 'https://www.oki.com/', Pantum: 'https://www.pantum.com/', Kyocera: 'https://www.kyoceradocumentsolutions.com/', 'Konica Minolta': 'https://www.konicaminolta.com/' };
+  function marka(t) { return Object.keys(STRONY).filter(function (m) { return new RegExp('\\b' + m + '\\b', 'i').test(t || ''); })[0]; }
+  function guzik(gdzie, txt, fn, glowny) { var b = el('button', glowny ? 'primary' : '', txt); b.type = 'button'; b.onclick = fn; gdzie.appendChild(b); return b; }
+  function pokazSoft(o, s) {
+    var a = $('softActs'), l = $('softList'), t = []; a.textContent = ''; l.textContent = ''; $('softLab').hidden = $('softPass').hidden = true; $('softOk').checked = false; $('softPass').value = ''; $('softPass').placeholder = T('hpPass');
+    if (!stan) t.push(T('softBrak')); else if (o) {
+      var hp = o.marka === 'HP', nowa = o.nowa !== o.obecna && o.nowa, mozna = o.mozna && !/^(checking|downloading|installing)/i.test(o.stan) && (nowa || hp && /^(available|installReady)$/i.test(o.stan));
+      if (o.obecna) t.push(T('softObecna', { x: o.obecna })); if (nowa) t.push(T('softNowa', { x: nowa })); if (o.stan === 'aktualna') t.push(T('softAktualna')); else if (hp && o.stan && o.stan !== 'idle') t.push(T('softPraca', { x: o.stan + (+o.postep ? ' ' + o.postep + '%' : '') }));
+      if (!o.mozna && o.stan !== 'aktualna') t.push(T('softNie')); if (mozna) t.push(T('softUwaga'));
+      $('softPass').hidden = !(hp && o.mozna); $('softLab').hidden = !mozna;
+      if (hp && o.mozna) guzik(a, T('softSprawdz'), function () { aktualizuj('check'); });
+      if (mozna) { var b = guzik(a, T('softInstaluj'), function () { aktualizuj('start'); }, true); b.disabled = true; $('softOk').onchange = function () { b.disabled = !this.checked; }; }
+      var m = marka(o.marka); if (m) guzik(a, T('softStrona'), function () { api('link', STRONY[m]); });
+    }
+    $('softTxt').textContent = t.join('\n');
+    (s || []).forEach(function (x) {
+      var d = el('div', 'karta'), m = marka(x.n + ' ' + x.s + ' ' + x.p); d.appendChild(el('b', '', x.n)); d.appendChild(el('span', 'muted', [x.s, x.w, x.port, x.zadania ? T('softZadan', { n: x.zadania }) : ''].filter(Boolean).join(' · ')));
+      if (m) { var a2 = el('div', 'acts'); guzik(a2, T('softStrona'), function () { api('link', STRONY[m]); }); d.appendChild(a2); } l.appendChild(d);
+    });
+    if (!(s || []).length) l.appendChild(el('p', 'muted', '–'));
+    if (!$('softs').open) $('softs').showModal();
+  }
+  function otworzSoft() { return rob('sterowniki').then(function (s) { return (stan ? rob('oprogramowanie') : Promise.resolve(null)).then(function (o) { pokazSoft(o, s); }); }); }
+  function aktualizuj(co) {
+    var h = $('softPass').value; $('softs').close();
+    rob('aktualizuj', co, h, co === 'start').then(function (r) { if (!r) return; if (co === 'start') powiedz(T('softWyslano')); else setTimeout(otworzSoft, 4000); });
+  }
+  $('soft').onclick = otworzSoft;
+  $('queue').onclick = function () { $('softs').close(); pytaj(T('kolejka'), T('kolejkaText'), T('kolejka'), false).then(function (ok) { if (ok) rob('kolejka', true).then(function (r) { if (r) powiedz(T('kolejkaOk')); }); }); };
+  ['diags', 'softs'].forEach(function (i) { $(i).onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); }; });
   $('guide').onclick = function () { $('guides').showModal(); };
   $('guides').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
 
   api('info').then(function (i) {
     var d = $('models'); i.modele.forEach(function (m) { modele[m.n] = m.z; var o = document.createElement('option'); o.value = m.n; d.appendChild(o); });
-    $('trace').hidden = i.system !== 'win32';
+    $('trace').hidden = $('queue').hidden = i.system !== 'win32';
     document.documentElement.dataset.version = i.wersja; kopie();
   });
 })();

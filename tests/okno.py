@@ -139,13 +139,60 @@ with sync_playwright() as pw:
     p.click("details summary")
     zrzut(p, "8-instrukcje")
     p.keyboard.press("Escape")
+    # diagnoza: grupy, szukanie słowa i kodu, odstęp śladów
+    p.click("#diag")
+    assert p.locator("#diagList details").count() > 10 and p.locator("#diagList svg").count() > 10
+    p.click("#diagList summary")
+    zrzut(p, "13-diagnoza")
+    p.fill("#diagQ", "5b00")
+    assert "Pochłaniacz tuszu pełny" in p.inner_text("#diagList")
+    zrzut(p, "14-kod")
+    p.fill("#diagQ", "duch")
+    assert "duch" in p.inner_text("#diagList")
+    p.fill("#diagQ", "qqqq")
+    assert "Nic nie znaleziono" in p.inner_text("#diagList")
+    p.fill("#diagQ", "")
+    p.click("#diagTabs button:last-child")
+    p.select_option("#diagList select", "3")
+    p.fill("#diagList input", "94")
+    assert "bęben" in p.inner_text("#sladyWynik")
+    zrzut(p, "15-slady")
+    p.keyboard.press("Escape")
+    # sterowniki i oprogramowanie: instalacja dopiero po zgodzie
+    import oprogramowanie as opr
+    opr.sterowniki = lambda: [{"n": "EPSON L3150 Series", "s": "EPSON L3150 Series", "w": "3.1.0.0", "p": "EPSON", "port": "USB001", "stan": "Normal", "zadania": 2}]
+    opr.hp_stan = lambda *a: {"stan": "available", "nowa": "AB2", "postep": "", "blad": ""}
+    akcje = []
+    opr.hp_akcja = lambda hp, ip, a, h: akcje.append((a, h))
+    p.fill("#ip", "192.168.1.50")
+    p.press("#ip", "Enter")
+    p.wait_for_function("document.querySelector('#pname').innerText.includes('HP ENVY')")
+    p.click("#soft")
+    p.wait_for_selector("#softs[open]")
+    assert "AB2" in p.inner_text("#softTxt") and "3.1.0.0" in p.inner_text("#softList") and p.is_disabled("#softActs .primary")
+    miesci_sie(p, "soft")
+    zrzut(p, "16-oprogramowanie")
+    p.fill("#softPass", "tajne")
+    p.check("#softOk")
+    p.click("#softActs .primary")
+    p.wait_for_selector("#msg:not(.bad):not([hidden])")
+    assert akcje == [("start", "tajne")]
     for j in "en pl de fr es it pt nl cs sk uk ru tr zh".split():
         for w, h in ((1100, 720), (430, 780)):
             q = strona(b, w, h, j, "dark" if w == 430 else "light")
             miesci_sie(q, (j, w, "start"))
+            q.click("#diag")
+            miesci_sie(q, (j, w, "diagnoza"))
+            q.keyboard.press("Escape")
             q.click("#demo")
             q.wait_for_selector("#view:not([hidden])")
             miesci_sie(q, (j, w))
+            q.click("#soft")
+            q.wait_for_selector("#softs[open]")
+            miesci_sie(q, (j, w, "soft"))
+            if j == "pl":
+                zrzut(q, f"17-soft-{w}")
+            q.keyboard.press("Escape")
             if j in ("pl", "de"):
                 zrzut(q, f"6-{j}-{w}")
             q.context.close()

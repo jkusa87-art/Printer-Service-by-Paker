@@ -14,6 +14,8 @@ Składniki obce
 | [Fixma Pixma](https://github.com/themichaeldaniels/fixma-pixma) | Fixma Pixma contributors | zlib | protokół serwisowy serii G7000 w `desktop/canon.py` |
 | [brother](https://github.com/bieniu/brother) | Maciej Bieniek | Apache-2.0 | oznaczenia pól w `desktop/inne.py` |
 | [hp-printer-maintenance](https://github.com/YannKr/hp-printer-maintenance) | autorzy hpmaint | MIT | polecenia HP w `desktop/inne.py` |
+| [python-hp-printer](https://github.com/hudsonbrendon/python-hp-printer) | Hudson Brendon | MIT | polecenia nowszych HP (CDM) i aktualizacji w `desktop/inne.py`, `desktop/oprogramowanie.py` |
+| [PrintBridge](https://github.com/JiriSobota/PrintBridge) | Jiří Sobota | MIT | zapytanie o oprogramowanie Brothera w `desktop/oprogramowanie.py` |
 | pysnmp-sync-adapter, PyPrintLpr, epson_escp2 | Ircama | EUPL-1.2 | biblioteki |
 | pysnmp, pyasn1 | LeXtudio, Ilya Etingof | BSD-2-Clause | biblioteki |
 | PyYAML | Kirill Simonov i współautorzy | MIT | biblioteka |

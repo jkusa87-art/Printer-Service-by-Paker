@@ -2,7 +2,7 @@
 """Drukarki innych marek: odczyt przez SNMP (Printer-MIB), dane Brothera i HP, konserwacja.
 
 Oznaczenia pól Brothera: biblioteka brother (Apache-2.0, Maciej Bieniek).
-Polecenia HP LEDM: hp-printer-maintenance (MIT)."""
+Polecenia HP LEDM: hp-printer-maintenance (MIT), nowsze drukarki HP (CDM): python-hp-printer (MIT)."""
 import asyncio
 import contextlib
 import json
@@ -16,6 +16,7 @@ import urllib.request
 from datetime import datetime
 
 import canon
+import oprogramowanie as opr
 import usbwin
 
 log = logging.getLogger("serwis")
@@ -161,6 +162,7 @@ def z_mib(d, marka, nazwa):
 
 # ───── HP ─────
 HP_NS = "http://www.hp.com/schemas/imaging/con/ledm/internalprintdyn/2008/03/21"
+HP_CAL = "http://www.hp.com/schemas/imaging/con/cnx/markingagentcalibration/2009/04/08"
 HP_OP = {"dysze": ("pqDiagnosticsPage", "cleaningVerificationPage"), "czyszczenie": ("cleaningPage",), "mocne": ("cleaningPageLevel2",),
          "najmocniejsze": ("cleaningPageLevel3",), "raport": ("configurationPage",)}
 
@@ -176,8 +178,8 @@ class _TaSamaDrukarka(urllib.request.HTTPRedirectHandler):
         return urllib.request.Request(newurl, data=req.data, headers=dict(req.header_items()), method=req.get_method())
 
 
-def _hp(ip, sciezka, tresc=None, haslo="", limit=8):
-    url = f"http://{ip}{sciezka}"
+def _hp(ip, sciezka, tresc=None, haslo="", limit=8, metoda=None, schemat="http", typ="text/xml; charset=utf-8"):
+    url = f"{schemat}://{ip}{sciezka}"
     ctx = ssl.create_default_context()
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # drukarki mają własne certyfikaty
     h = [_TaSamaDrukarka(), urllib.request.HTTPSHandler(context=ctx), urllib.request.ProxyHandler({})]
@@ -187,7 +189,8 @@ def _hp(ip, sciezka, tresc=None, haslo="", limit=8):
             m.add_password(None, f"{s}://{ip}/", "admin", haslo)
         h += [urllib.request.HTTPDigestAuthHandler(m), urllib.request.HTTPBasicAuthHandler(m)]
     r = urllib.request.Request(url, data=tresc.encode() if tresc else None,
-                               headers={"Content-Type": "text/xml; charset=utf-8", "Origin": f"http://{ip}", "Referer": f"http://{ip}/"})
+                               method=metoda,
+                               headers={"Content-Type": typ, "Origin": f"{schemat}://{ip}", "Referer": f"{schemat}://{ip}/"})
     with urllib.request.build_opener(*h).open(r, timeout=limit) as o:
         return o.read(2_000_000).decode("utf-8", "replace")
 
@@ -204,6 +207,62 @@ def hp_operacje(ip):
         if t:
             out[k] = t
     return out
+
+
+def hp_wyrownanie(ip):
+    try:
+        return "CalibrationState" in _hp(ip, "/Calibration/State")
+    except (OSError, ValueError):
+        return False
+
+
+def cdm(ip, sciezka, dane=None, haslo=""):
+    """Nowsze HP mówią JSON-em. Odczyt zwraca słownik albo None, zapis rzuca błąd."""
+    for schemat in ("http", "https"):
+        try:
+            r = _hp(ip, sciezka, json.dumps(dane) if dane else None, haslo, 20 if dane else 6, "PATCH" if dane else None, schemat, "application/json")
+            if dane:
+                return {}
+            r = json.loads(r)
+            return r if isinstance(r, dict) else None
+        except urllib.error.HTTPError as e:
+            if dane and (schemat == "https" or e.code in (401, 403)):
+                raise
+            if e.code == 404 and not dane:
+                return None
+        except (OSError, ValueError):
+            if dane and schemat == "https":
+                raise
+    return None
+
+
+CDM_OP = {"dysze": ("cleaningVerificationPage", "printQualityTestReport"), "czyszczenie": ("cleaningPage",), "mocne": ("cleaningPageLevel2",),
+          "najmocniejsze": ("cleaningPageLevel3",), "raport": ("configurationReport",)}
+CDM_KOLOR = {"K": "czarny", "C": "cyjan", "M": "magenta", "Y": "żółty", "CMY": "kolor"}
+
+
+def z_cdm(ip, r):
+    """Uzupełnia odczyt danymi z CDM; zwraca polecenia konserwacji albo None, gdy to nie ten protokół."""
+    d = cdm(ip, "/cdm/system/v1/identity")
+    if not d:
+        return None
+    r["serial"], r["firmware"] = d.get("serialNumber") or r["serial"], d.get("firmwareVersion") or r["firmware"]
+    tusze = []
+    for t in (cdm(ip, "/cdm/supply/v1/suppliesPublic") or {}).get("suppliesList") or []:
+        p = t.get("percentLifeDisplay")
+        if isinstance(p, int) and 0 <= p <= 100:
+            tusze.append({"kolor": CDM_KOLOR.get(t.get("supplyColorCode"), t.get("supplyColorCode") or "?"), "poziom": p, "odpad": False})
+    r["tusze"] = tusze or r["tusze"]
+    u = ((cdm(ip, "/cdm/deviceUsage/v1/lifetimeCounters") or {}).get("printUsage") or {}).get("impressions") or {}
+    h = (cdm(ip, "/cdm/deviceUsage/v1/serviceCounters") or {}).get("hardwareEvents") or {}
+    strony = [{"n": n, "v": s[k]} for s, k, n in ((u, "total", "Strony razem"), (u, "monochrome", "Strony czarno-białe"), (u, "color", "Strony kolorowe"),
+              (h, "jamEventCount", "Zacięcia papieru"), (h, "mispickEventCount", "Nieudane pobrania papieru")) if isinstance(s.get(k), int)]
+    r["strony"] = strony or r["strony"]
+    raporty = {x.get("reportId") for x in (cdm(ip, "/cdm/report/v1/reports") or {}).get("reports") or [] if x.get("printable") == "true"}
+    ops = {k: next(x for x in kand if x in raporty) for k, kand in CDM_OP.items() if raporty & set(kand)}
+    if any(x.get("calibrationType") == "penAlignSemiauto" for x in (cdm(ip, "/cdm/calibration/v1/calibrations") or {}).get("calibrations") or []):
+        ops["wyrownanie"] = "penAlignSemiauto"
+    return ops
 
 
 def hp_licznik(ip):
@@ -236,7 +295,8 @@ class Inna:
 
     def __init__(self, cel, blad):
         self.cel, self.Blad = cel, blad
-        self.ops, self._hp, self._br, self.canon = [], {}, False, None
+        self.ops, self._hp, self._br, self.canon, self._cdm, self._fw = [], {}, False, None, False, None
+        self.marka, self.firmware = cel.get("marka") or "", None
         self.ip = cel["id"] if cel["typ"] == "snmp" else None
 
     def zamknij(self):
@@ -250,7 +310,7 @@ class Inna:
 
     def czytaj(self):
         r = {"snmp": self._z_sieci, "canonserwis": self._z_serwisu, "usbinne": self._z_usb}[self.cel["typ"]]()
-        self.ops = r["konserwacja"]
+        self.ops, self.marka, self.firmware = r["konserwacja"], r["marka"], r["firmware"]
         return {**r, "typ": self.cel["typ"]}
 
     def _z_sieci(self):
@@ -267,7 +327,15 @@ class Inna:
         r = z_mib(d, marka, nazwa)
         if marka == "HP":
             self._hp = hp_operacje(self.ip)
+            nowe = None if self._hp else z_cdm(self.ip, r)
+            self._cdm = nowe is not None
+            if self._cdm:
+                self._hp = nowe
+            elif self._hp and hp_wyrownanie(self.ip):
+                self._hp["wyrownanie"] = "calibration"
             r["konserwacja"] = list(self._hp)
+            if self._cdm:
+                return r
             r["strony"] = hp_licznik(self.ip) or r["strony"]
         self._br = marka == "Brother" and brother_atrament(nazwa)
         if self._br:
@@ -350,7 +418,16 @@ class Inna:
             tresc = (f'<?xml version="1.0" encoding="UTF-8"?><ipdyn:InternalPrintDyn xmlns:ipdyn="{HP_NS}">'
                      f"<ipdyn:JobType>{self._hp[co]}</ipdyn:JobType></ipdyn:InternalPrintDyn>")
             try:
-                _hp(self.ip, "/DevMgmt/InternalPrintDyn.xml", tresc, haslo, 20)
+                if self._cdm and co == "wyrownanie":
+                    cdm(self.ip, "/cdm/calibration/v1/calibration/penAlignSemiauto",
+                        {"calibrationType": "penAlignSemiauto", "operationType": "calibration"}, haslo)
+                elif self._cdm:
+                    cdm(self.ip, "/cdm/report/v1/print", {"version": "1.0.0", "state": "processing", "reportId": self._hp[co]}, haslo)
+                elif co == "wyrownanie":
+                    _hp(self.ip, "/Calibration/Session", f'<?xml version="1.0" encoding="UTF-8"?><cal:CalibrationState xmlns:cal="{HP_CAL}">'
+                        "Printing</cal:CalibrationState>", haslo, 20)
+                else:
+                    _hp(self.ip, "/DevMgmt/InternalPrintDyn.xml", tresc, haslo, 20)
             except urllib.error.HTTPError as e:
                 raise self.Blad("haslo" if e.code in (401, 403) else "operacja", f"HTTP {e.code}")
             except OSError as e:
@@ -379,6 +456,58 @@ class Inna:
         except Exception as e:
             raise self.Blad("brak_polaczenia", e)
         return {}
+
+    # ── oprogramowanie drukarki ──
+    def oprogramowanie(self, szukaj=False):
+        """Sprawdza, czy producent ma nowszą wersję. Niczego nie wgrywa."""
+        out = {"marka": self.marka, "obecna": self.firmware, "mozna": False, "nowa": "", "stan": "", "postep": ""}
+        self._fw = None
+        if self.cel["typ"] != "snmp" or self.marka not in ("HP", "Brother"):
+            return out
+        try:
+            if self.marka == "HP":
+                s = opr.cdm_stan(cdm, self.ip) if self._cdm else opr.hp_stan(_hp, self.ip)
+                if s:
+                    out.update(s, mozna=True)
+                    self._fw = {"hp": True}
+            else:
+                d = opr.br_dane(snmp(self.ip, [], [opr.BR_OID]).values())
+                if d["model"] and d["spec"] and d["czesci"]:
+                    n = opr.br_pytaj(d)
+                    out["obecna"] = ", ".join(f"{a} {b}" for a, b in d["czesci"])
+                    if "adres" in n:
+                        self._fw = {**n, "model": d["model"]}
+                        out.update(mozna=True, nowa=f"{n['nr']} {n['nowa']}")
+                    else:
+                        out["stan"] = "aktualna" if n["znany"] else ""
+        except (OSError, ValueError) as e:
+            raise self.Blad("aktualizacja", e)
+        return out
+
+    def aktualizuj(self, akcja, haslo, folder, postep):
+        """HP: „check” każe drukarce sprawdzić, „start” zainstalować. Brother: „start” pobiera i wysyła plik."""
+        if not self._fw or akcja not in ("check", "start") or (akcja == "check" and "hp" not in self._fw):
+            raise self.Blad("aktualizacja")
+        try:
+            if "hp" in self._fw:
+                if self._cdm:
+                    cdm(self.ip, "/cdm/firmwareUpdate/v2/updateCheck", {"state": {"check": "checking", "start": "downloading"}[akcja]}, haslo)
+                else:
+                    opr.hp_akcja(_hp, self.ip, akcja, haslo)
+                return {}
+            f, self._fw = self._fw, None
+            b = (snmp(self.ip, [O_BLEDY]).get(O_BLEDY) or b"")
+            zle = [BLEDY[i] for i in sorted(POWAZNE) if i < len(b) * 8 and b[i // 8] & (0x80 >> i % 8)]
+            if zle:
+                raise self.Blad("nie_gotowa", ", ".join(zle))
+            nazwa = re.sub(r"[^A-Za-z0-9.-]+", "_", f"{f['model']}-{f['nr']}-{f['nowa']}") + ".djf"
+            dane = opr.br_pobierz(f["adres"], folder / nazwa, postep)
+            opr.br_wyslij(self.ip, dane, postep, BR_PORT)
+            return {"plik": nazwa}
+        except urllib.error.HTTPError as e:
+            raise self.Blad("haslo" if e.code in (401, 403) else "aktualizacja", f"HTTP {e.code}")
+        except (OSError, ValueError) as e:
+            raise self.Blad("aktualizacja", e)
 
     def zeruj(self, folder):
         if self.cel["typ"] != "canonserwis":

@@ -9,6 +9,7 @@ from datetime import datetime
 
 import folder
 import modele
+import oprogramowanie
 import slad
 from drukarka import Blad, Drukarka, kopie, rozpoznaj_ip, szukaj_sieci, szukaj_usb
 from inne import Inna
@@ -139,6 +140,32 @@ class Api:
     def konserwuj(self, co, haslo=""):
         return self._rob(lambda: self._wybrana().konserwuj(str(co), str(haslo or "")))
 
+    # ── sterowniki i oprogramowanie ──
+    def oprogramowanie(self):
+        return self._rob(lambda: self._d.oprogramowanie() if isinstance(self._d, Inna) else
+                         {"marka": "Epson" if self._d else "", "obecna": self._d.firmware if self._d else None, "mozna": False, "nowa": "", "stan": "", "postep": ""})
+
+    def aktualizuj(self, akcja, haslo, potwierdzone):
+        def f():
+            if akcja == "start" and potwierdzone is not True:
+                raise Blad("potwierdz")
+            if not isinstance(self._d, Inna):
+                raise Blad("aktualizacja")
+            return self._d.aktualizuj(str(akcja), str(haslo or ""), folder.gotowy(), self._licz)
+        return self._rob(f)
+
+    def sterowniki(self):
+        return self._rob(oprogramowanie.sterowniki)
+
+    def kolejka(self, potwierdzone):
+        def f():
+            if potwierdzone is not True:
+                raise Blad("potwierdz")
+            if not oprogramowanie.wyczysc_kolejke():
+                raise Blad("kolejka")
+            return {}
+        return self._rob(f)
+
     def model(self, nazwa):
         def f():
             self._epson()
@@ -182,6 +209,6 @@ class Api:
         return folder.stan()
 
     def link(self, url):
-        if re.match(r"https://(www\.)?(pakersoft\.com|github\.com|desowin\.org)/", str(url)):
+        if re.match(r"https://(www\.)?(pakersoft\.com|github\.com|desowin\.org|epson\.com|canon-europe\.com|support\.hp\.com|support\.brother\.com|support\.xerox\.com|support\.lexmark\.com|ricoh\.com|oki\.com|pantum\.com|kyoceradocumentsolutions\.com|konicaminolta\.com)/", str(url)):
             webbrowser.open(url)
         return True

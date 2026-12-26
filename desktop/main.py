@@ -41,6 +41,9 @@ def samotest():
             return 2
         import slad
         slad.gotowy()
+        import oprogramowanie
+        if not isinstance(oprogramowanie.sterowniki(), list):
+            return 3
     return 0
 
 

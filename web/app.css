@@ -39,3 +39,8 @@ dialog h3{font-size:18px;padding-right:36px}dialog label{display:flex;gap:8px;al
 #probes p,#finds p,#traces p{margin-bottom:12px}#probeList button,#findList button{text-align:left}#probeList small,#findList small{display:block;color:var(--muted);overflow-wrap:anywhere}
 #findList>div{background:var(--surface-2);border-radius:8px;padding:10px 12px;display:grid;gap:6px}
 #traceList pre{font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border-radius:8px;padding:10px 12px;margin:0;max-height:38vh;overflow:auto}
+#guides{height:auto}dialog.wide{width:min(720px,94vw);max-height:86vh}#softTxt{white-space:pre-line;margin:0 0 10px}#diagQ,#softPass{width:100%;height:auto}h4{margin:14px 0 6px;font-size:14px}h4:first-of-type{margin-top:4px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tabs button.on{background:var(--active);border-color:var(--accent);font-weight:600}
+#diagList,#softList{display:grid;gap:8px}#diagList summary{display:flex;align-items:center;gap:12px}#diagList svg{flex:none;width:44px;height:58px;border:1px solid var(--border);border-radius:3px;background:#fff}
+.karta{background:var(--surface-2);border-radius:8px;padding:10px 12px;display:grid;gap:4px}.karta b,.karta span{overflow-wrap:anywhere}.slady{display:flex;flex-wrap:wrap;gap:8px}.slady select{flex:1;min-width:200px;font:inherit;color:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:7px 10px}.slady input{width:110px;height:auto}
+.kody{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.kody button,#state button{min-height:0;padding:1px 8px;font-weight:600;color:var(--accent)}

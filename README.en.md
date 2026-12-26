@@ -13,6 +13,8 @@ Free service tool for printers: status, counters, maintenance and waste ink pad 
 - blocks writing when the chosen Epson model does not match the printer,
 - backs up memory before every write, verifies every cell and rolls back on failure,
 - restores a backup only to the same printer (matching serial number),
+- troubleshooting guide with drawings, error code search and repeating-mark calculator,
+- Windows driver versions, print queue cleanup, firmware updates for HP and Brother over the network,
 - built-in printer simulator, control panel guides, 14 languages, light and dark theme.
 
 **A reset does not empty the pads.** Replace or clean them first, otherwise ink can leak out.

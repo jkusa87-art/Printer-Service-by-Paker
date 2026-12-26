@@ -150,7 +150,7 @@ class Drukarka:
         self.usb = cel["typ"] != "lan"
         self.nazwa = ""
         self.model = None
-        self.migawki, self.klucz = [], None
+        self.migawki, self.klucz, self.firmware = [], None, None
         self._otworz()
         self.wykryty = modele.rozpoznaj(self.nazwa)
         self.ustaw_model(model or self.wykryty)
@@ -236,7 +236,7 @@ class Drukarka:
                     "konserwacja": list(KONSERWACJA)}
         st = self._stan()
         komorki = modele.komorki(self.model)
-        self.serial = st["serial"]
+        self.serial, self.firmware = st["serial"], st["firmware"]
         dostep = bool(komorki) and self._czyta(self.p)
         return {**self._opis(), **st, "pamiec": dostep, "plyta": bool(modele.BAZA[self.model].get("plyta")),
                 "strony": self._strony() if dostep else [], "konserwacja": list(KONSERWACJA),
