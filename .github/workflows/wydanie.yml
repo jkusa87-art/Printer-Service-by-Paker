@@ -78,6 +78,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
+      - name: Klucz do podpisu APK
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PAKER_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KS" && -n "$PAKER_KS_PASS" ]]; then
+            umask 077
+            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/paker.keystore"
+            echo "PAKER_KS_FILE=$RUNNER_TEMP/paker.keystore" >> "$GITHUB_ENV"
+            echo "PAKER_KS_PASS=$PAKER_KS_PASS" >> "$GITHUB_ENV"
+          else
+            echo '::warning::Brak sekretów podpisu: APK powstanie tylko do prób i nie trafi do wydania.'
+          fi
       - name: Program
         run: |
           python android/przygotuj.py
@@ -100,7 +114,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: android-proba, path: proba/, if-no-files-found: ignore }
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/paker.keystore"
       - uses: actions/upload-artifact@v4
+        if: env.PAKER_KS_FILE != ''
         with: { name: PrinterService-Android, path: PrinterService-Android.apk, if-no-files-found: error }
   wydanie:
     needs: [windows, android]

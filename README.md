@@ -1,6 +1,6 @@
 # Serwis Drukarek by Paker
 
-Program serwisowy do drukarek, tylko do własnego użytku. Wersja testowa.
+Darmowy program serwisowy do drukarek: stan, liczniki, konserwacja i zerowanie licznika poduszek. Wersja testowa. Używaj go tylko na własnych drukarkach albo za zgodą właściciela.
 
 | Marka | Co działa |
 |---|---|
@@ -31,7 +31,7 @@ Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostę
 
 ## Skąd jest kod
 
-Program nie zawiera plików ani programów firmy Epson. Silnik i bazy pochodzą z projektów open source wymienionych w [NOTICE.md](NOTICE.md). Epson jest znakiem towarowym Seiko Epson Corporation; program nie jest z nią powiązany.
+Program nie zawiera plików ani programów firmy Epson. Silnik i bazy pochodzą z projektów open source wymienionych w [NOTICE.md](NOTICE.md). Epson, Canon, HP, Brother i inne nazwy są znakami towarowymi swoich właścicieli; program nie jest z nimi powiązany.
 
 ## Uruchomienie z kodu
 

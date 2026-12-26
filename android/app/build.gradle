@@ -11,9 +11,9 @@ android {
         versionCode((wersja[1] as int) * 10000 + (wersja[2] as int) * 100 + (wersja[3] as int))
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
-    // Osobny klucz tego prywatnego programu; bez niego telefon nie przyjmie aktualizacji.
-    signingConfigs { paker { storeFile file('../klucz.p12'); storePassword 'printerservice'; keyAlias 'paker'; keyPassword 'printerservice' } }
-    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.paker } }
+    // Wspólny klucz rodziny Paker, w GitHub Actions z sekretów. Bez niego powstaje tylko wersja do prób.
+    signingConfigs { paker { def ks = System.getenv('PAKER_KS_FILE'); if (ks) { storeFile file(ks); storePassword System.getenv('PAKER_KS_PASS'); keyAlias 'paker'; keyPassword System.getenv('PAKER_KS_PASS') } } }
+    buildTypes { release { minifyEnabled false; signingConfig(System.getenv('PAKER_KS_FILE') ? signingConfigs.paker : signingConfigs.debug) } }
     // Tworzy je android/przygotuj.py z tych samych plików co wersja Windows.
     sourceSets { main { assets.srcDirs = ['../gen/assets']; res.srcDirs = ['src/main/res', '../gen/res'] } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
