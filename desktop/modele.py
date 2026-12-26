@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Baza modeli: epson_print_conf (dokładniejsza, z przelicznikiem na procenty)
-uzupełniona o modele z reinkpy (epson.toml). Dane z epson_print_conf mają pierwszeństwo."""
+uzupełniona o modele z reinkpy (epson.toml) oraz wzory liczników,
+dziennik błędów i statystyki z Epson-Waste-Reset (liczniki.json). Dane z epson_print_conf mają pierwszeństwo."""
+import json
 import os
 import re
 import sys
@@ -108,7 +110,18 @@ def _wczytaj():
             if "main_waste" not in p:
                 w["parm"] = {**w["parm"], "main_waste": {"oids": adr, "divider": mx / 100}}
             w["zmierzone"] = "main_waste"
+    plik = SILNIK / "liczniki.json"
+    if plik.exists():
+        d = json.loads(plik.read_text("utf-8"))
+        for n, i in d["modele"].items():
+            g = d["grupy"][i]
+            baza[n].update(wzory=g.get("l", []), dziennik=g.get("f", []), statystyki=g.get("s", {}))
     return baza
+
+
+def wartosc(wzor, bajty):
+    """Licznik złożony z części bajtów: suma (bajt & maska, bez końcowych zer maski) * waga."""
+    return sum((b & maska) // (maska & -maska) * waga for (_a, maska, waga), b in zip(wzor, bajty))
 
 
 BAZA = _wczytaj()

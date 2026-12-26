@@ -7,7 +7,7 @@ Składniki obce
 | [epson-usb](https://github.com/onur-kesim/epson-l3251-usb-reset) | Onur Kesim, Ircama | MIT | biblioteka |
 | padzero | autorzy padzero | AGPL-3.0 | dane modelu EP-M476T |
 | epson-reset | nl.rlabs i współautorzy | AGPL-3.0 | zmierzone limity liczników |
-| [Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) | RxNaison i współautorzy | Apache-2.0 | lista modeli z krokiem kończącym zerowanie |
+| [Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) | RxNaison i współautorzy | Apache-2.0 | lista modeli z krokiem kończącym zerowanie; `desktop/silnik/liczniki.json`: wzory i limity liczników, adresy dziennika błędów i statystyk (wybór z `database.json`, `bdc030c`) |
 | [canon-universal-driver](https://github.com/danielmagne/canon-universal-driver) | noble6, danielmagne i współautorzy | GPL-3.0-or-later | `desktop/silnik/canon.json`, polecenia IVEC w `desktop/canon.py` (zmienione) |
 | [canon-g1010-ivec](https://github.com/AdrianBonpin/canon-g1010-ivec) (`874dba5`) | Adrian Bonpin | MIT | dane serii G1010, płukanie, zerowanie poziomu tuszu i kody błędów w `desktop/canon.py` |
 | [canon-megatank-reset](https://github.com/Jesssullivan/canon-megatank-reset), [canon-g6000-win](https://github.com/Frelsi778877/canon-g6000-win) | Jess Sullivan; Michael | zlib | protokół serwisowy w `desktop/canon.py` (zmieniony) |

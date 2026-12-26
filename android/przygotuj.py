@@ -26,7 +26,7 @@ for f in (R / "desktop" / "silnik").glob("*.py"):
 shutil.copytree(A / "python", py, dirs_exist_ok=True)
 shutil.copytree(R / "web", G / "assets" / "web")
 (G / "assets" / "silnik").mkdir()
-for n in ("epson.toml", "canon.json"):
+for n in ("epson.toml", "canon.json", "liczniki.json"):
     shutil.copy(R / "desktop" / "silnik" / n, G / "assets" / "silnik")
 (G / "res" / "drawable-nodpi").mkdir(parents=True)
 shutil.copy(R / "web" / "img" / "logo.png", G / "res" / "drawable-nodpi" / "ikona.png")

@@ -486,3 +486,30 @@ def test_szukanie_licznika_bez_klucza(tmp_path):
     with pytest.raises(dr.Blad) as x:
         dr.Drukarka({"typ": "test", "id": "t", "config": c}).szukaj_licznika(True, tmp_path)
     assert x.value.kod == "brak_klucza"
+
+
+# ───── wzory liczników i dziennik błędów (Epson-Waste-Reset) ─────
+def test_wzor_licznika():
+    w = modele.BAZA["L3250"]["wzory"]
+    assert modele.wartosc(w[0][1], [0xCA, 0x18, 0]) == 6346 == w[0][2]
+    assert modele.wartosc(w[0][1], [0, 0, 0x35]) == 5 * 254 and modele.wartosc(w[1][1], [1, 0, 0x35]) == 1 + 3 * 379
+    for n, m in modele.BAZA.items():  # licznik czyta tylko komórki, które zerowanie czyści
+        kom = modele.komorki(n)
+        assert all(b[0] in kom and b[1] and b[2] for x in m.get("wzory", []) for b in x[1]) and all(x[2] > 0 for x in m.get("wzory", [])), n
+    assert sum(bool(m.get("wzory")) for m in modele.BAZA.values()) > 700
+
+
+def test_trzeci_bajt_dziennik_i_statystyki(tmp_path):
+    c = dr._symulator()
+    baza = modele.BAZA["L3210"]
+    druk = [f for f in baza["dziennik"] if f[0] == "printer"]
+    adr = {a for f in baza["dziennik"] for a in f[2]} | {a for s in baza["statystyki"].values() for a in s}
+    c.eeprom.update({a: 0 for a in adr if a not in c.eeprom})
+    c.eeprom.update({48: 0, 49: 0x10, 47: 0x12, druk[0][2][0]: 0x97, druk[1][2][0]: 0xFF, **({druk[1][2][1]: 0xFF} if len(druk[1][2]) > 1 else {})})
+    d = dr.Drukarka({"typ": "test", "id": "t", "config": c})
+    r = d.czytaj()
+    assert r["liczniki"][0] == {"nazwa": "main_waste", "surowy": 4096 + 508, "procent": 72.5, "szacunek": False}
+    wpis = [x for x in r["strony"] if x["n"] == "Kody błędów drukarki"]
+    assert len(wpis) == 1 and wpis[0]["v"].endswith("97") and "," not in wpis[0]["v"]
+    d.zeruj(tmp_path)
+    assert all(x["surowy"] == 0 for x in d._liczniki())

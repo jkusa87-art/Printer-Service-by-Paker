@@ -14,6 +14,7 @@ Dla drukarek Epson:
 
 - połączenie kablem USB (na Windows bez zmiany sterownika) albo przez sieć,
 - rozpoznaje model, a zapis blokuje, gdy wybrany model nie pasuje do drukarki,
+- pokazuje dziennik ostatnich błędów i statystyki, jeśli baza zna ich adresy,
 - przed każdym zapisem robi kopię pamięci, po zapisie sprawdza każdą komórkę, a przy błędzie przywraca poprzednie wartości,
 - przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
 - tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,

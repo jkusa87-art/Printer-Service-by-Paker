@@ -1,12 +1,10 @@
-Ważna poprawka dla Windows i nowe funkcje Canona.
+Dokładniejsze liczniki Epsona, dziennik błędów i nowe sposoby z forów.
 
-- **Naprawione: „Szukaj na USB” w Windows pokazuje też drukarki Canon, HP, Brother, Samsung i inne.** Wcześniej po kablu widać było tylko Epsony, więc nie działały też tryb serwisowy i konserwacja Canona przez USB
-- **Canon G1010 i ta sama linia (np. G2010):** test dysz, czyszczenie, płukanie układu tuszu, rolki i zerowanie poziomu tuszu po dolaniu
-- **Płukanie układu tuszu** także w innych Canonach z serii G, GM i GX, których sterownik to obsługuje
-- **Stan Canona po kablu:** gotowa, pracuje albo kod błędu (np. 5B00, 5200). Program nie wysyła poleceń do drukarki zajętej lub z błędem
-- Android: konserwacja Canona przez USB OTG
-- **Nowe instrukcje z panelu:** kody serwisowe Brothera, ukryte menu HP OfficeJet Pro, liczniki i moduł bębna Samsunga, miganie diod Canona G1010, poziom tuszu w G1030, zablokowany tryb serwisowy MG2900
+- **Epson, poprawione procenty:** w wielu modelach (np. L3150, L3250, ET-2810) licznik składa się z trzech bajtów, a program źle liczył trzeci. Przez to przy większym zużyciu zamiast procentów była sama liczba
+- **Epson, procenty dla ponad 450 kolejnych modeli**, np. L805, L4260 i ET-2850
+- **Epson, dziennik błędów:** kody ostatnich awarii zapisane w pamięci drukarki (840 modeli). Znaczenie kodu podaje instrukcja serwisowa danego modelu
+- **Epson, więcej statystyk:** strony, skany, czyszczenia, wymiany pojemnika na tusz i nagłe wyłączenia
+- **Canon G1400–G3400, G1410–G3410, G1411–G3411, G3415:** instrukcja zerowania 5B00 samymi przyciskami, bez programu serwisowego. Metoda z rosyjskich forów
+- **Nowe instrukcje:** Brother HL-1110 (bęben i toner), Kyocera P2040 i P2235, Pantum P2500 i M6500, kaseta konserwacyjna Canona
 
-Zerowanie poziomu tuszu to nie to samo co zerowanie 5B00. Błędu 5B00 w G1010, G2010 i G3010 program nadal nie kasuje.
-
-Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.
+Dane liczników pochodzą z projektu Epson-Waste-Reset. Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.

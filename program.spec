@@ -3,7 +3,7 @@ import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 sys.path.insert(0, "desktop")
 from wersja import WERSJA
-d, b, h = [("web", "web"), ("desktop/silnik/epson.toml", "silnik"), ("desktop/silnik/canon.json", "silnik")], [], ["epson_print_conf", "epson_usb_bridge"]
+d, b, h = [("web", "web"), ("desktop/silnik/epson.toml", "silnik"), ("desktop/silnik/canon.json", "silnik"), ("desktop/silnik/liczniki.json", "silnik")], [], ["epson_print_conf", "epson_usb_bridge"]
 for m in ("pysnmp", "epson_usb", "pysnmp_sync_adapter", "epson_escp2", "pyprintlpr"):
     x = collect_all(m); d += x[0]; b += x[1]; h += x[2]
 h += collect_submodules("webview.platforms") if sys.platform == "win32" else []

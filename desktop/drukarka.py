@@ -135,6 +135,12 @@ STATY = {"Manual cleaning counter": "Czyszczenia ręczne", "Timer cleaning count
          "Total print page counter": "Strony razem", "Total print page counter - Color": "Strony kolorowe",
          "Total print page counter - Black": "Strony czarno-białe", "Total print page counter - Blank": "Strony puste",
          "Total print page counter - duplex": "Dupleks", "Total scan counter": "Skany", "Total scan counter % (ADF)": "Skany z podajnika"}
+STATY2 = {"total_print_page_counter": "Strony razem", "total_print_page_counter_blank": "Strony puste",
+          "total_print_page_counter_duplex": "Dupleks", "total_print_pass_counter": "Przebiegi głowicy", "total_scan_counter": "Skany",
+          "total_scan_counter_adf": "Skany z podajnika", "manual_cleaning_counter": "Czyszczenia ręczne",
+          "timer_cleaning_counter": "Czyszczenia automatyczne", "power_cleaning_counter": "Czyszczenia mocne",
+          "maintenance_box_replacement_counter": "Wymiany pojemnika na tusz", "abnormal_power_off_counter": "Nagłe wyłączenia"}
+DZIENNIK = {"printer": "Kody błędów drukarki", "scanner": "Kody błędów skanera", "general": "Kody błędów ogólnych"}
 
 
 class Drukarka:
@@ -237,8 +243,27 @@ class Drukarka:
                 "zerowanie": dostep and modele.mozna_zerowac(self.model),
                 "liczniki": self._liczniki() if dostep else []}
 
+    def _dziennik(self):
+        """Ostatnie błędy zapisane w pamięci drukarki; 0 i same FF znaczą puste miejsce."""
+        out = []
+        for rodzaj, nazwa in DZIENNIK.items():
+            kody = []
+            for r, _nr, adresy in modele.BAZA[self.model].get("dziennik", []):
+                b = [self._bajt(a) for a in adresy] if r == rodzaj else [0]
+                if None not in b and any(b) and any(x != 0xFF for x in b):
+                    kody.append(f"{int.from_bytes(bytes(b), 'little'):0{2 * len(b)}X}")
+            if kody:
+                out.append({"n": nazwa, "v": ", ".join(kody)})
+        return out
+
     def _strony(self):
         out = []
+        for n, adresy in modele.BAZA[self.model].get("statystyki", {}).items():
+            if n in (self.p.parm.get("stats") or {}) or STATY2[n] in (STATY[x] for x in (self.p.parm.get("stats") or {}) if x in STATY):
+                continue
+            b = [self._bajt(a) for a in adresy]
+            if None not in b and any(x != 0xFF for x in b):
+                out.append({"n": STATY2[n], "v": int.from_bytes(bytes(b), "little")})
         for n, adresy in (self.p.parm.get("stats") or {}).items():
             if n not in STATY:
                 continue
@@ -246,7 +271,7 @@ class Drukarka:
             # adresy są podane od najstarszego bajtu
             if None not in b and any(x != 0xFF for x in b):
                 out.append({"n": STATY[n], "v": int.from_bytes(bytes(b), "big")})
-        return out
+        return out + self._dziennik()
 
     # ── konserwacja ──
     def konserwuj(self, co, haslo=""):
@@ -314,6 +339,14 @@ class Drukarka:
 
     def _liczniki(self):
         wpis, out = modele.BAZA[self.model], []
+        for slot, wzor, limit in wpis.get("wzory", []):
+            b = [self._bajt(x[0]) for x in wzor]
+            if None not in b:
+                v = modele.wartosc(wzor, b)
+                out.append({"nazwa": modele.LICZNIKI[[0, 1, 4][slot]] if slot < 3 else "adres", "surowy": v,
+                            "procent": round(100 * v / limit, 1), "szacunek": False})
+        if out:
+            return out
         for nazwa in modele.LICZNIKI:
             o = wpis["parm"].get(nazwa)
             if not o:
