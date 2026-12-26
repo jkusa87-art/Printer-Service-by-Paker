@@ -144,6 +144,7 @@ class Drukarka:
         self.usb = cel["typ"] != "lan"
         self.nazwa = ""
         self.model = None
+        self.migawki, self.klucz = [], None
         self._otworz()
         self.wykryty = modele.rozpoznaj(self.nazwa)
         self.ustaw_model(model or self.wykryty)
@@ -356,6 +357,101 @@ class Drukarka:
             self.model, self.p.parm = poprz
             self.p.model = poprz[0]
         return out
+
+    # ── szukanie licznika (pomysł: Epson-Waste-Reset, --find-addresses) ──
+    def szukaj_licznika(self, od_nowa, folder):
+        """Trzy odczyty pamięci, między nimi czyszczenia głowicy. Komórki, które rosną za każdym razem, to kandydaci.
+        Niczego nie zapisuje w drukarce."""
+        if self._stan()["gotowa"] is False and self.migawki and not od_nowa:
+            raise Blad("nie_gotowa", "")  # czyszczenie jeszcze trwa
+        if od_nowa or not self.migawki:
+            self.migawki, self.klucz = [], self._znajdz_klucz()
+        poprz = self.p.parm
+        self.p.parm = {"read_key": list(self.klucz)}
+        try:
+            self.migawki.append(self._migawka())
+        finally:
+            self.p.parm = poprz
+        if len(self.migawki) < 3:
+            return {"krok": len(self.migawki)}
+        m, self.migawki = self.migawki, []
+        kand = self._kandydaci(m)
+        teraz = datetime.datetime.now()
+        plik = folder / f"Licznik_{re.sub(r'[^A-Za-z0-9-]+', '-', self.nazwa or 'Epson').strip('-')}_{teraz:%Y-%m-%d_%H-%M-%S}.txt"
+        plik.write_text(json.dumps({"nazwa": self.nazwa, "klucz_odczytu": list(self.klucz), "kandydaci": kand,
+                                    "odczyty": [{str(a): v for a, v in x.items()} for x in m]}, ensure_ascii=False, indent=1), "utf-8")
+        return {"krok": 3, "kandydaci": kand, "plik": plik.name}
+
+    def zdjecie_pamieci(self):
+        """Cała pamięć do porównania przed i po pracy innego programu; None, gdy drukarka jej nie daje."""
+        poprz, m = self.p.parm, self.migawki
+        try:
+            self.klucz = self._znajdz_klucz()
+            self.p.parm, self.migawki = {"read_key": list(self.klucz)}, []
+            return self._migawka()
+        except Blad:
+            return None
+        finally:
+            self.p.parm, self.migawki = poprz, m
+
+    def pusc(self):
+        """Zwalnia kabel dla innego programu; następny odczyt otworzy go znowu."""
+        if self.cel["typ"] == "usb":
+            self.p.usb.close()
+
+    def _znajdz_klucz(self):
+        klucze = [tuple(self.p.parm["read_key"])] if self.p.parm and self.p.parm.get("read_key") else []
+        klucze += [tuple(w["parm"]["read_key"]) for w in modele.BAZA.values() if w["parm"].get("read_key")]
+        klucze = list(dict.fromkeys(klucze))
+        poprz = self.p.parm
+        try:
+            for i, k in enumerate(klucze):
+                self.postep(i + 1, len(klucze))
+                self.p.parm = {"read_key": list(k)}
+                if self._bajt(0) is not None:
+                    return k
+        finally:
+            self.p.parm = poprz
+        raise Blad("brak_klucza")
+
+    def _migawka(self):
+        out, puste = {}, 0
+        for a in range(512):  # wszystkie znane liczniki leżą poniżej 0x180
+            self.postep(a + 1, 512)
+            v = self._bajt(a)
+            if v is None:
+                v = self._bajt(a)
+            if v is None:
+                puste += 1
+                if puste >= 8:
+                    break  # koniec pamięci albo przerwane połączenie
+                continue
+            puste = 0
+            out[a] = v
+        if len(out) < 128 or (self.migawki and len(out) < len(self.migawki[0])):
+            raise Blad("odczyt")
+        return out
+
+    def _kandydaci(self, m):
+        out = []
+        for a in sorted(set(m[0]) & set(m[1]) & set(m[2])):
+            b = [x[a] for x in m]
+            if b[0] == b[1] or b[1] == b[2]:
+                continue
+            # Młodszy bajt może się przekręcić; wtedy starszy (następny) rośnie.
+            w = [x[a] + 256 * x.get(a + 1, 0) for x in m]
+            if not w[0] < w[1] < w[2]:
+                continue
+            grupy = {}
+            for n, wpis in modele.BAZA.items():
+                p = wpis["parm"]
+                if tuple(p.get("read_key") or ()) != tuple(self.klucz) or not modele.mozna_zerowac(n):
+                    continue
+                if any(p.get(x) and list(p[x]["oids"][:2]) == [a, a + 1] for x in modele.LICZNIKI):
+                    k = (bytes(p["write_key"]), tuple(sorted(modele._komorki(p).items())), str(p.get("waste_reset_commit")))
+                    grupy.setdefault(k, []).append(n)
+            out.append({"adres": a, "wartosci": w, "rodziny": [{"model": sorted(g)[0], "modele": sorted(g)} for g in grupy.values()]})
+        return sorted(out, key=lambda k: not k["rodziny"])
 
     # ── kopia ──
     def odczytaj_pamiec(self, zakres=None):

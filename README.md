@@ -18,6 +18,7 @@ Dla drukarek Epson:
 - przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
 - tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,
 - telefon z Androidem: kabel USB OTG albo Wi-Fi, ten sam silnik,
+- śledzenie innego programu serwisowego (Windows, sterownik [USBPcap](https://desowin.org/usbpcap/)): klucze, zapisane komórki, polecenia Canona,
 - symulator drukarki do wypróbowania programu,
 - 14 języków, motyw jasny i ciemny.
 
@@ -25,7 +26,7 @@ Dla drukarek Epson:
 
 ## Modele
 
-Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
+Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki, a „Znajdź licznik” porównuje trzy odczyty pamięci między czyszczeniami głowicy i pokazuje komórki, które rosły. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
 
 ## Skąd jest kod
 

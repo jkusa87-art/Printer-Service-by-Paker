@@ -125,6 +125,49 @@ with sync_playwright() as pw:
             if j in ("pl", "de"):
                 zrzut(q, f"6-{j}-{w}")
             q.context.close()
+    # szukanie licznika na nieznanym modelu
+    import drukarka
+    c0 = drukarka._symulator()
+    c0.device_id = b"MDL:L99999 Series;"
+    c0.eeprom.update({a: 0 for a in range(512) if a not in c0.eeprom})
+    c0.eeprom[48] = 100
+    sym = drukarka._symulator
+    drukarka._symulator = lambda *a: c0
+    for j, w, h in (("pl-PL", 1100, 720), ("de-DE", 360, 740)):
+        q = strona(b, w, h, j)
+        q.click("#demo")
+        q.wait_for_selector("#find:visible")
+        miesci_sie(q, ("nieznany", j))
+        q.click("#find")
+        for krok in range(3):
+            if krok:
+                q.click("#findClean")
+                q.wait_for_selector("#findNext:visible")
+                e = api._d.p.usb.transport.printer.config.eeprom
+                e[48] = (e[48] + 3) % 200
+            q.click("#findNext")
+            q.wait_for_selector("#finds[open]", timeout=60000)
+        assert "0x30" in q.inner_text("#findList"), (q.inner_text("#finds"), q.inner_text("#msg"))
+        assert q.locator("#findList button").count()
+        miesci_sie(q, ("licznik", j))
+        zrzut(q, "9-licznik-" + j)
+        q.click("#findList button")
+        q.wait_for_function("!document.querySelector('#reset').disabled")
+        # śledzenie innego programu: sama pamięć, bez sterownika
+        q.evaluate("document.querySelector('#trace').hidden=false")
+        q.click("#trace")
+        assert q.is_visible("#traceGet")
+        miesci_sie(q, ("slad", j))
+        q.click("#traceGo")
+        q.wait_for_function("document.querySelector('#traces').open&&document.querySelector('#traceGo').textContent==='Stop'", timeout=60000)
+        api._d.p.usb.transport.printer.config.eeprom[0x123] ^= 0x55
+        q.click("#traceGo")
+        q.wait_for_function("document.querySelector('#traceList').innerText.includes('0x123')", timeout=60000)
+        miesci_sie(q, ("slad wynik", j))
+        zrzut(q, "10-slad-" + j)
+        q.keyboard.press("Escape")
+        q.context.close()
+    drukarka._symulator = sym
     b.close()
 print("okno: OK")
 

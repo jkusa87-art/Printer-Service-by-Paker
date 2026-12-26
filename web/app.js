@@ -29,7 +29,7 @@
     zajety(true); $('msg').hidden = true;
     return api.apply(null, arguments).then(function (r) {
       zajety(false);
-      if (r && r.kod) { powiedz(T('e_' + (({ brak_serialu: 'odblokowanie', nieznany_model: 'unknown', zapis_kopii: 'inny' })[r.kod] || r.kod), { x: r.info }).replace(/^e_unknown$/, T('unknown')).replace(/^e_brak_zerowania$/, T('noReset')).slice(0, 400) + (r.kod === 'brak_polaczenia' && usb ? ' ' + T('usbHint') : ''), true); return null; }
+      if (r && r.kod) { powiedz(T('e_' + (({ brak_serialu: 'odblokowanie', nieznany_model: 'unknown', brak_klucza: 'klucz', zapis_kopii: 'inny' })[r.kod] || r.kod), { x: r.info }).replace(/^e_unknown$/, T('unknown')).replace(/^e_brak_zerowania$/, T('noReset')).replace(/^e_klucz$/, T('zbadajNic')).slice(0, 400) + (r.kod === 'brak_polaczenia' && usb ? ' ' + T('usbHint') : ''), true); return null; }
       return r.ok;
     }, function (e) { zajety(false); powiedz(T('e_inny', { x: e }), true); return null; });
   }
@@ -53,7 +53,7 @@
   }
   function polacz(typ, id) {
     return rob('polacz', typ, id).then(function (r) {
-      wybrany = r ? r.typ + r.id : '';
+      wybrany = r ? r.typ + r.id : ''; krok = 0;
       if (r && typ === 'ip' && !cele.some(function (c) { return c.typ === r.typ && c.id === id; })) cele.push({ typ: r.typ, id: id, nazwa: r.nazwa, opis: id });
       lista(); pokaz(r);
     });
@@ -91,7 +91,7 @@
     (r.konserwacja || []).forEach(function (k) { var b = el('button', '', T('op_' + k)); b.type = 'button'; b.onclick = function () { konserwuj(k); }; mb.appendChild(b); });
     $('reset').hidden = !!r.inna && r.typ !== 'canonserwis'; $('backup').hidden = !!r.inna;
     $('reset').disabled = !r.zerowanie; $('backup').disabled = !r.pamiec;
-    $('unlock').hidden = r.pamiec || !!r.inna; $('probe').hidden = !!r.inna || !!r.wykryty || r.pamiec; $('unlock').disabled = !r.serial;
+    $('unlock').hidden = r.pamiec || !!r.inna; $('probe').hidden = !!r.inna || !!r.wykryty || r.pamiec; $('find').hidden = !!r.inna || r.zerowanie || !!r.wykryty && !r.pamiec; $('unlock').disabled = !r.serial;
     kopie();
   }
 
@@ -173,6 +173,49 @@
       d.showModal();
     });
   };
+  /* Szukanie licznika: trzy odczyty, między nimi czyszczenie. Okno znika na czas pracy, a przycisk wraca do tego samego kroku. */
+  var krok = 0;
+  function oknoLicznika(w) {
+    var d = $('finds'), b = $('findList'); b.textContent = '';
+    d.querySelector('p').textContent = w ? T(w.kandydaci.length ? 'licznikWynik' : 'licznikNic', { x: w.plik }) : krok ? T('licznikKrok', { n: krok }) : T('licznikInfo');
+    $('findClean').hidden = !krok || !!w; $('findNext').hidden = !!w;
+    if (w) w.kandydaci.forEach(function (k) {
+      var r = el('div'); r.appendChild(el('b', '', '0x' + k.adres.toString(16).toUpperCase().padStart(2, '0') + ': ' + k.wartosci.join(' → ')));
+      if (!k.rodziny.length) r.appendChild(el('small', '', T('licznikObcy')));
+      k.rodziny.forEach(function (x) {
+        var z = el('button', '', x.model + (x.modele.length > 1 ? ' +' + (x.modele.length - 1) : '')); z.type = 'button';
+        z.appendChild(el('small', '', x.modele.slice(0, 14).join(', ') + (x.modele.length > 14 ? '…' : '')));
+        z.onclick = function () { d.close(); rob('model', x.model).then(function (r) { if (r) pokaz(r); }); }; r.appendChild(z);
+      });
+      b.appendChild(r);
+    });
+    d.showModal();
+  }
+  $('find').onclick = function () { $('findClean').disabled = false; oknoLicznika(); };
+  $('findClean').onclick = function () { $('finds').close(); rob('konserwuj', 'czyszczenie', '').then(function (r) { if (r) { $('findClean').disabled = true; oknoLicznika(); } }); };
+  $('findNext').onclick = function () {
+    $('finds').close();
+    rob('licznik', !krok).then(function (r) { if (!r) return; krok = r.krok % 3; $('findClean').disabled = false; oknoLicznika(r.krok === 3 ? r : null); });
+  };
+  $('finds').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
+  /* Śledzenie innego programu serwisowego. */
+  var sladTrwa = false;
+  function oknoSladu(w) {
+    api('slad_stan').then(function (s) {
+      var d = $('traces'), b = $('traceList'), hex = function (x) { return '0x' + x.toString(16).toUpperCase().padStart(2, '0'); }; b.textContent = ''; sladTrwa = s.trwa;
+      d.querySelector('p').textContent = w ? T(w.drukarki.length || w.zmiany.length ? 'sladWynik' : 'sladPusto', { x: w.pliki.join(', ') }) : T(sladTrwa ? 'sladTrwa' : 'sladInfo') + (s.sterownik ? '' : ' ' + T('sladBrak'));
+      if (w) {
+        w.drukarki.forEach(function (x) { b.appendChild(el('b', '', x.nazwa)); b.appendChild(el('pre', '', x.polecenia.slice(0, 300).join('\n'))); });
+        if (w.zmiany.length) { b.appendChild(el('b', '', T('sladZmiany'))); b.appendChild(el('pre', '', w.zmiany.map(function (z) { return hex(z.adres) + ': ' + hex(z.przed) + ' → ' + hex(z.po); }).join('\n'))); }
+      }
+      $('traceGet').hidden = s.sterownik || sladTrwa || !!w; $('traceGo').hidden = !!w; $('traceGo').textContent = sladTrwa ? 'Stop' : 'Start';
+      d.showModal();
+    });
+  }
+  $('trace').onclick = function () { oknoSladu(); };
+  $('traceGet').onclick = function () { api('link', 'https://desowin.org/usbpcap/'); };
+  $('traceGo').onclick = function () { $('traces').close(); var stop = sladTrwa; rob(stop ? 'slad_stop' : 'slad_start').then(function (r) { if (r) { oknoSladu(stop ? r : null); if (stop && stan) odswiez(); } }); };
+  $('traces').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
   $('probes').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
   window.PakerInstrukcje.forEach(function (x) {
     var i = document.documentElement.lang === 'pl' ? 0 : 1, d = el('details'), o = el('ol');
@@ -183,6 +226,7 @@
 
   api('info').then(function (i) {
     var d = $('models'); i.modele.forEach(function (m) { modele[m.n] = m.z; var o = document.createElement('option'); o.value = m.n; d.appendChild(o); });
+    $('trace').hidden = i.system !== 'win32';
     document.documentElement.dataset.version = i.wersja; kopie();
   });
 })();

@@ -33,6 +33,8 @@ def samotest():
         import webview.platforms.winforms  # noqa: F401
         from drukarka import szukaj_usb
         szukaj_usb()
+        import slad
+        slad.gotowy()
     return 0
 
 
@@ -40,6 +42,10 @@ def main():
     if "--wersja" in sys.argv:
         print(WERSJA)
         return 0
+    if "--nagraj" in sys.argv:
+        import slad
+        i = sys.argv.index("--nagraj")
+        return slad.nagrywaj(sys.argv[i + 1], sys.argv[i + 2])
     if "--samotest" in sys.argv:
         return samotest()
     dziennik()

@@ -5,9 +5,11 @@ import re
 import sys
 import threading
 import webbrowser
+from datetime import datetime
 
 import folder
 import modele
+import slad
 from drukarka import Blad, Drukarka, kopie, rozpoznaj_ip, szukaj_sieci, szukaj_usb
 from inne import Inna
 from wersja import WERSJA
@@ -22,6 +24,7 @@ class Api:
         self._cele = {}
         self._postep = [0, 0]
         self._okno = None
+        self._slad = None
 
     def _rob(self, fn):
         if not self._blokada.acquire(blocking=False):
@@ -92,6 +95,47 @@ class Api:
     def zbadaj(self):
         return self._rob(lambda: self._epson().zbadaj())
 
+    def licznik(self, od_nowa):
+        return self._rob(lambda: self._epson().szukaj_licznika(od_nowa is True, folder.gotowy()))
+
+    # ── śledzenie innego programu ──
+    def slad_stan(self):
+        return {"sterownik": slad.gotowy(), "trwa": bool(self._slad)}
+
+    def slad_start(self):
+        def f():
+            d = self._d if isinstance(self._d, Drukarka) else None
+            przed = d.zdjecie_pamieci() if d else None
+            if d:
+                d.pusc()
+            nagr = None
+            if slad.gotowy():
+                try:
+                    nagr = slad.Nagranie()
+                except OSError as e:
+                    raise Blad("slad", e)
+            if not nagr and not przed:
+                raise Blad("slad")
+            self._slad = (nagr, przed, d)
+            return {"nagrywa": bool(nagr), "pamiec": bool(przed)}
+        return self._rob(f)
+
+    def slad_stop(self):
+        def f():
+            if not self._slad:
+                raise Blad("slad")
+            (nagr, przed, d), self._slad = self._slad, None
+            f_ = folder.gotowy()
+            wynik, plik = [], None
+            if nagr:
+                plik = nagr.zatrzymaj(f_ / f"Slad_{datetime.now():%Y-%m-%d_%H-%M-%S}.pcap")
+                wynik = slad.analiza(plik)
+            po = d.zdjecie_pamieci() if przed and d is self._d else None
+            zmiany = [{"adres": a, "przed": v, "po": po[a]} for a, v in przed.items() if a in po and po[a] != v] if po else []
+            r = slad.zapisz_raport(f_, wynik, zmiany, d.nazwa if d else "")
+            return {"drukarki": wynik, "zmiany": zmiany, "porownano": bool(po), "pliki": [r.name] + ([plik.name] if plik else [])}
+        return self._rob(f)
+
     def konserwuj(self, co, haslo=""):
         return self._rob(lambda: self._wybrana().konserwuj(str(co), str(haslo or "")))
 
@@ -138,6 +182,6 @@ class Api:
         return folder.stan()
 
     def link(self, url):
-        if re.match(r"https://(www\.)?(pakersoft\.com|github\.com)/", str(url)):
+        if re.match(r"https://(www\.)?(pakersoft\.com|github\.com|desowin\.org)/", str(url)):
             webbrowser.open(url)
         return True

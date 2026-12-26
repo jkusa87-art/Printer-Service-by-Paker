@@ -312,3 +312,38 @@ def test_brother_czyszczenie_przez_siec(monkeypatch):
     assert not d.czytaj()["konserwacja"]
     with pytest.raises(dr.Blad):
         d.konserwuj("czyszczenie")
+
+
+def _nieznany(eeprom=None):
+    c = dr._symulator()
+    c.device_id = b"MDL:L99999 Series;"
+    c.eeprom.update({a: 0 for a in range(512) if a not in c.eeprom})
+    c.eeprom.update(eeprom or {})
+    d = dr.Drukarka({"typ": "test", "id": "t", "config": c})
+    d.czytaj()
+    return d, d.p.usb.transport.printer.config.eeprom
+
+
+def test_szukanie_licznika(tmp_path):
+    d, e = _nieznany({48: 0xF0, 49: 1, 200: 5, 210: 50, 220: 7, 300: 9})
+    assert d.szukaj_licznika(True, tmp_path) == {"krok": 1}
+    e.update({48: 0x05, 49: 2, 200: 6, 210: 40, 300: 10})  # 48 przekręca się, 200 rośnie raz, 210 maleje
+    assert d.szukaj_licznika(False, tmp_path) == {"krok": 2}
+    e.update({48: 0x20, 210: 30, 300: 12})
+    przed = dict(e)
+    w = d.szukaj_licznika(False, tmp_path)
+    assert e == przed and [k["adres"] for k in w["kandydaci"]] == [48, 300]
+    assert w["kandydaci"][0]["wartosci"] == [0x1F0, 0x205, 0x220] and not w["kandydaci"][1]["rodziny"]
+    r = next(x for x in w["kandydaci"][0]["rodziny"] if "L3210" in x["modele"])
+    assert (tmp_path / w["plik"]).exists() and d.model is None and not dr.kopie(tmp_path)
+    d.ustaw_model(r["model"])
+    d.zeruj(tmp_path)
+    assert e[48] == 0 == e[49]
+
+
+def test_szukanie_licznika_bez_klucza(tmp_path):
+    c = dr._symulator(zablokowana=True)
+    c.device_id = b"MDL:L99999 Series;"
+    with pytest.raises(dr.Blad) as x:
+        dr.Drukarka({"typ": "test", "id": "t", "config": c}).szukaj_licznika(True, tmp_path)
+    assert x.value.kod == "brak_klucza"

@@ -1,9 +1,10 @@
-Wersja na Androida.
+Śledzenie innych programów i szukanie licznika w nieznanych Epsonach.
 
-- **Android (arm64, od 7.0):** ten sam program w telefonie lub tablecie, z drukarką na kablu USB OTG albo przez Wi-Fi
-- Epson, Canon w trybie serwisowym i pozostałe marki przez sieć, z tym samym badaniem nieznanych modeli
-- **Brother atramentowy (DCP-T, DCP-J, MFC-J):** test dysz i trzy siły czyszczenia głowicy przez sieć
-- kopie licznika trafiają do Pobrane/Paker/Serwis Drukarek
-- test dysz i czyszczenie Epsona idą tym samym złączem, na którym drukarka odpowiedziała
+- **Śledź inny program (Windows):** nagrywa, co inny program serwisowy (np. WIC Reset) wysyła do drukarki kablem USB. Dla Epsona pokazuje klucze, zapisane komórki i pasujące modele, dla Canona rozszyfrowane polecenia trybu serwisowego. Pamięć Epsona porównuje przed i po
+- nagrywanie wymaga darmowego sterownika USBPcap; bez niego działa samo porównanie pamięci Epsona
+- zapisywane są tylko drukarki, a surowe nagranie z innymi urządzeniami USB jest od razu kasowane
+- **Znajdź licznik:** program trzy razy odczytuje pamięć drukarki, a między odczytami dwa razy czyścisz głowicę (z programu albo z panelu). Pokazuje komórki, które rosły po każdym czyszczeniu, i znane modele z licznikiem w tym samym miejscu
+- szukanie niczego nie zapisuje w drukarce; raport trafia do folderu zapisu
+- gdy pasuje znany model, można go wybrać i wyzerować licznik zwykłą drogą, z kopią i sprawdzeniem
 
-Sprawdzone w emulatorze Androida i na symulatorach drukarek, jeszcze nie na prawdziwych drukarkach.
+Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.
