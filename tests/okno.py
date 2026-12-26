@@ -194,25 +194,3 @@ with sync_playwright() as pw:
     drukarka._symulator = sym
     b.close()
 print("okno: OK")
-
-
-# ───── Android: ten sam interfejs przez most WebView ─────
-with sync_playwright() as pw:
-    import json
-    b = pw.chromium.launch(executable_path=os.environ.get("CHROME") or None)
-    for j in ("pl-PL", "de-DE", "ru-RU"):
-        c = b.new_context(viewport={"width": 360, "height": 740}, locale=j)
-        p = c.new_page()
-        p.bledy = []
-        p.on("pageerror", lambda e: p.bledy.append(str(e)))
-        p.expose_function("_api", lambda m, a: json.dumps(getattr(api, m)(*json.loads(a))))
-        p.add_init_script("window.PakerAndroid={wywolaj:(i,m,a)=>{window._api(m,a).then(w=>window.pakerWynik(i,JSON.parse(w)))}}")
-        p.goto((R / "web" / "index.html").as_uri())
-        p.wait_for_timeout(400)
-        p.click("#demo")
-        p.wait_for_selector("#view:not([hidden])")
-        miesci_sie(p, "android " + j)
-        zrzut(p, "android-" + j)
-        c.close()
-    b.close()
-print("android: OK")

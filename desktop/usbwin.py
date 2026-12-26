@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Drukarki USB dowolnej marki: na Windows przez systemowy sterownik usbprint, na Androidzie przez UsbManager."""
+"""Drukarki USB dowolnej marki: przez systemowy sterownik Windows usbprint."""
 import re
 import sys
 
 WIN = sys.platform == "win32"
 BACKEND = "usbprint"
-# Android podstawia tu swoje funkcje (usb_android.py)
-DOSTAWCA = {}
 IOCTL_ID, IOCTL_WYSLIJ, IOCTL_ODBIERZ = 0x220034, 0x220038, 0x22003C
 MARKI = {"04b8": "Epson", "04a9": "Canon", "04f9": "Brother", "03f0": "HP", "04e8": "Samsung", "0924": "Xerox",
          "043d": "Lexmark", "0482": "Kyocera", "06bc": "OKI", "05ca": "Ricoh", "132b": "Konica Minolta"}
@@ -98,13 +96,11 @@ def czytaj_id(port):
 
 
 def otworz(sciezka):
-    return DOSTAWCA["port"](sciezka) if "port" in DOSTAWCA else Port(sciezka)
+    return Port(sciezka)
 
 
 def lista():
     """Wszystkie drukarki USB poza Epsonem (Epsona obsługuje osobny silnik)."""
-    if "lista" in DOSTAWCA:
-        return [wpis(*x) for x in DOSTAWCA["lista"]()]
     return ze_sciezek(sciezki(), Port) if WIN else []
 
 

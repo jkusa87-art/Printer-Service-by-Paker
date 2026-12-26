@@ -217,7 +217,7 @@ def test_canon_bez_odpowiedzi_dziala_jak_dawniej(monkeypatch):
     assert b"nozzle_check" in b"".join(u.zadania)
 
 
-def test_canon_android_czyta_identyfikator_przy_polaczeniu(monkeypatch):
+def test_canon_czyta_identyfikator_przy_polaczeniu(monkeypatch):
     class P:
         def __enter__(self):
             return self

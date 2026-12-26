@@ -5,8 +5,6 @@ __pycache__/
 .pytest_cache/
 installer/uninstall-files.nsh
 *.exe
-android/gen/
-android/.gradle/
 *.p12
 *.jks
 *.keystore

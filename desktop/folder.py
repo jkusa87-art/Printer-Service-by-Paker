@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 PL, EN = "Serwis Drukarek", "Printer Service"
-OTWORZ = None  # Android podstawia swoje otwieranie folderu
 
 
 def dane():
@@ -43,8 +42,6 @@ def zapisz(**zmiany):
 
 
 def pulpit():
-    if os.environ.get("PAKER_POBRANE"):  # Android: Pobrane
-        return Path(os.environ["PAKER_POBRANE"])
     if sys.platform == "win32":
         import winreg
         try:
@@ -103,9 +100,6 @@ def stan():
 
 def otworz():
     d = str(gotowy())
-    if OTWORZ:
-        OTWORZ(d)
-        return
     if sys.platform == "win32":
         os.startfile(d)
     else:

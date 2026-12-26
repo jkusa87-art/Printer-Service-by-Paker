@@ -3,13 +3,12 @@
 uzupełniona o modele z reinkpy (epson.toml) oraz wzory liczników,
 dziennik błędów i statystyki z Epson-Waste-Reset (liczniki.json). Dane z epson_print_conf mają pierwszeństwo."""
 import json
-import os
 import re
 import sys
 import tomllib
 from pathlib import Path
 
-SILNIK = Path(os.environ.get("PAKER_SILNIK") or Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "silnik")
+SILNIK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "silnik"
 if str(SILNIK) not in sys.path:
     sys.path.insert(0, str(SILNIK))
 

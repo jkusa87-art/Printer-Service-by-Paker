@@ -277,7 +277,7 @@ class Inna:
     def _z_usb(self):
         i = self.cel["id1284"]
         r = z_mib({}, self.cel["marka"], self.cel["nazwa"])
-        if self.cel["marka"] == "Canon" and not i["polecenia"]:  # Android poznaje języki dopiero po zgodzie na USB
+        if self.cel["marka"] == "Canon" and not i["polecenia"]:  # przy wyszukiwaniu port mógł być zajęty
             try:
                 with self._port() as p:
                     n = usbwin.czytaj_id(p)

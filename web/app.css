@@ -37,6 +37,5 @@ dialog h3{font-size:18px;padding-right:36px}dialog label{display:flex;gap:8px;al
 #data{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px}#data div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding:3px 0;overflow-wrap:anywhere}#data b{text-align:right}
 #hpPass{width:100%;height:auto;margin-top:12px}#guides,#probes,#finds,#traces{width:min(620px,94vw);max-height:84vh}#guideList,#probeList,#findList,#traceList{display:grid;gap:8px}details{background:var(--surface-2);border-radius:8px;padding:8px 12px}summary{cursor:pointer;font-weight:600}details ol{margin:8px 0 4px;padding-left:22px;white-space:pre-line}details li{margin:4px 0}
 #probes p,#finds p,#traces p{margin-bottom:12px}#probeList button,#findList button{text-align:left}#probeList small,#findList small{display:block;color:var(--muted);overflow-wrap:anywhere}
-.android .ps-dir .ps-path~button{display:none!important}
 #findList>div{background:var(--surface-2);border-radius:8px;padding:10px 12px;display:grid;gap:6px}
 #traceList pre{font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border-radius:8px;padding:10px 12px;margin:0;max-height:38vh;overflow:auto}

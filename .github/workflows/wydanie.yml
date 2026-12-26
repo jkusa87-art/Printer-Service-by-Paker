@@ -63,64 +63,8 @@ jobs:
           if (-not (Test-Path "$pulpit\Obcy.lnk")) { throw 'usunięto obcy skrót' }
       - uses: actions/upload-artifact@v4
         with: { name: PrinterService-Windows, path: PrinterService-Windows.exe, if-no-files-found: error }
-  android:
-    needs: testy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.13' }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - name: Android SDK
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.11.1' }
-      - name: Klucz do podpisu APK
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PAKER_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$KS" && -n "$PAKER_KS_PASS" ]]; then
-            umask 077
-            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/paker.keystore"
-            echo "PAKER_KS_FILE=$RUNNER_TEMP/paker.keystore" >> "$GITHUB_ENV"
-            echo "PAKER_KS_PASS=$PAKER_KS_PASS" >> "$GITHUB_ENV"
-          else
-            echo '::warning::Brak sekretów podpisu: APK powstanie tylko do prób i nie trafi do wydania.'
-          fi
-      - name: Program
-        run: |
-          python android/przygotuj.py
-          (cd android && gradle assembleRelease --no-daemon --stacktrace)
-          cp android/app/build/outputs/apk/release/app-release.apk PrinterService-Android.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs PrinterService-Android.apk
-      - name: Emulator
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$ANDROID_HOME/ndk"
-          df -h /
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Próba w Androidzie
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          disk-size: 4096M
-          script: bash android/proba.sh
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: android-proba, path: proba/, if-no-files-found: ignore }
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/paker.keystore"
-      - uses: actions/upload-artifact@v4
-        if: env.PAKER_KS_FILE != ''
-        with: { name: PrinterService-Android, path: PrinterService-Android.apk, if-no-files-found: error }
   wydanie:
-    needs: [windows, android]
+    needs: windows
     if: startsWith(github.ref, 'refs/heads/wydaj-v')
     runs-on: ubuntu-latest
     permissions:
