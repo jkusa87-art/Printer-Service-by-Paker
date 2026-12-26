@@ -33,6 +33,12 @@ def samotest():
         import webview.platforms.winforms  # noqa: F401
         from drukarka import szukaj_usb
         szukaj_usb()
+        # Ten sam kod wylicza dyski: komputer bez drukarki też sprawdzi, że wyszukiwanie działa.
+        import usbwin
+        from epson_usb.backends.usbprint_win import GUID
+        dyski = GUID(0x53F56307, 0xB6BF, 0x11D0, (0x94, 0xF2, 0x00, 0xA0, 0xC9, 0x1E, 0xFB, 0x8B))
+        if not usbwin.sciezki(dyski):
+            return 2
         import slad
         slad.gotowy()
     return 0

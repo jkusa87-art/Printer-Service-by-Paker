@@ -4,11 +4,13 @@
 Oznaczenia pól Brothera: biblioteka brother (Apache-2.0, Maciej Bieniek).
 Polecenia HP LEDM: hp-printer-maintenance (MIT)."""
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import socket
 import ssl
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -230,6 +232,7 @@ def brother_atrament(nazwa):
 
 class Inna:
     """Ten sam zestaw metod co Drukarka, dla innych marek."""
+    CZEKAJ = 1.5
 
     def __init__(self, cel, blad):
         self.cel, self.Blad = cel, blad
@@ -274,12 +277,57 @@ class Inna:
     def _z_usb(self):
         i = self.cel["id1284"]
         r = z_mib({}, self.cel["marka"], self.cel["nazwa"])
+        if self.cel["marka"] == "Canon" and not i["polecenia"]:  # Android poznaje języki dopiero po zgodzie na USB
+            try:
+                with self._port() as p:
+                    n = usbwin.czytaj_id(p)
+                i = self.cel["id1284"] = {**n, "model": n["model"] or i["model"], "serial": n["serial"] or i["serial"]}
+            except (OSError, self.Blad) as e:
+                log.info("brak identyfikatora 1284: %s", e)
         r["serial"] = i["serial"] or None
         r["strony"] = [{"n": "Języki drukarki", "v": i["polecenia"]}] if i["polecenia"] else []
         if self.cel["marka"] == "Canon" and "IVEC" in i["polecenia"].upper():
-            self.canon = canon.model(i["model"])
+            self.canon = canon.model(i["model"], i["polecenia"])
             r["konserwacja"] = canon.operacje(self.canon)
+            try:
+                with self._usb() as t:
+                    s = self._stan_canon(t)
+            except Exception as e:  # bez stanu reszta danych dalej się przydaje
+                log.info("brak stanu Canona: %s", e)
+                s = None
+            if s:
+                r["gotowa"], r["blad"] = None if s["zajeta"] else not s["stoi"], s["blad"]
+                r["stan"] = "pracuje" if s["zajeta"] else None
         return r
+
+    @contextlib.contextmanager
+    def _usb(self):
+        from epson_usb.backends import open_transport
+        t = open_transport(device=self.cel["id"], backend=usbwin.BACKEND, vendor_id=0x04A9)
+        try:
+            yield t
+        finally:
+            t.close()
+
+    @staticmethod
+    def _wyslij(t, dane):
+        n = 0
+        while n < len(dane):
+            ile = t.write(dane[n:n + 512], 10000)
+            if ile <= 0:
+                raise OSError("zapis USB")
+            n += ile
+
+    def _stan_canon(self, t, limit=2.5):
+        """Pyta drukarkę o stan. Pierwsza odpowiedź bywa zaległa, więc czekamy na drugą."""
+        self._wyslij(t, canon.STAN)
+        dane, koniec = b"", time.monotonic() + limit
+        while time.monotonic() < koniec and dane.count(b"</cmd>") < 2:
+            b = t.read(4096, 400)
+            if not b and b"</cmd>" in dane:
+                break
+            dane += b
+        return canon.stan(dane.decode("latin-1"))
 
     def _z_serwisu(self):
         with self._port() as p:
@@ -315,19 +363,19 @@ class Inna:
             except OSError as e:
                 raise self.Blad("brak_polaczenia", e)
             return {}
-        from epson_usb.backends import open_transport
         dane = canon.zadanie(self.canon, co)
         try:
-            t = open_transport(device=self.cel["id"], backend=usbwin.BACKEND, vendor_id=0x04A9)
-            try:
-                n = 0
-                while n < len(dane):
-                    ile = t.write(dane[n:n + 512], 10000)
-                    if ile <= 0:
-                        raise OSError("zapis USB")
-                    n += ile
-            finally:
-                t.close()
+            with self._usb() as t:
+                s = self._stan_canon(t)
+                if s and (s["stoi"] or s["zajeta"]):
+                    raise self.Blad("nie_gotowa", s["blad"] or "pracuje")
+                self._wyslij(t, dane)
+                time.sleep(self.CZEKAJ)
+                s = self._stan_canon(t)
+                if s and s["stoi"]:
+                    raise self.Blad("operacja", s["blad"])
+        except self.Blad:
+            raise
         except Exception as e:
             raise self.Blad("brak_polaczenia", e)
         return {}

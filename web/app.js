@@ -70,7 +70,7 @@
     $('pname').textContent = r.nazwa; $('model').parentNode.parentNode.hidden = !!r.inna; $('wasteBox').hidden = !!r.inna && !r.liczniki.length; $('model').value = r.model || '';
     $('serial').textContent = r.serial || '–'; $('firmware').textContent = r.firmware || '–';
     var zle = r.gotowa === false || !!r.blad;
-    $('state').textContent = r.gotowa == null ? '–' : zle ? (r.inna && D(r.blad)) || T('attention') : T('ready');
+    $('state').textContent = r.gotowa == null ? D(r.stan) || '–' : zle ? (r.inna && D(r.blad)) || T('attention') : T('ready');
     $('state').title = [r.stan, D(r.blad)].filter(Boolean).join(' · '); $('state').className = zle ? 'bad' : '';
     $('badge').textContent = r.typ === 'test' ? T('sim') : T(r.typ); $('badge').className = r.typ === 'test' ? 'sim' : '';
     var n = r.inna ? (r.typ === 'canonserwis' && r.zerowanie ? T('exp') : '') : r.plyta && r.zerowanie ? T('plyta') : !r.model ? T('unknown') : r.wykryty && r.wykryty !== r.model && !r.pamiec ? T('e_inny_model', { x: r.wykryty }) : !r.pamiec && modele[r.model] ? T('locked') : !r.zerowanie ? T('noReset') : '';
@@ -118,8 +118,8 @@
   document.addEventListener('paker-folder', kopie);
 
   function konserwuj(k) {
-    var hp = stan.marka === 'HP', druk = k === 'dysze' || k === 'raport';
-    pytaj(T('op_' + k), T(druk ? 'maintPaper' : 'maintText') + (stan.typ === 'test' ? '' : ' ' + T('exp')), T('op_' + k), false, hp).then(function (ok) {
+    var hp = stan.marka === 'HP', druk = k === 'dysze' || k === 'raport', pelne = k === 'plukanie' || k === 'tusz';
+    pytaj(T('op_' + k), T(druk ? 'maintPaper' : pelne ? k + 'Text' : 'maintText') + (stan.typ === 'test' ? '' : ' ' + T('exp')), T('op_' + k), pelne && 'pelneZbiorniki', hp).then(function (ok) {
       var h = $('hpPass').value; $('hpPass').value = '';
       if (ok) rob('konserwuj', k, hp ? h : '').then(function (r) { if (r) powiedz(T('doneMaint')); });
     });
@@ -128,7 +128,7 @@
   function pytaj(tytul, tresc, tak, poduszki, haslo) {
     $('hpPass').hidden = !haslo; $('hpPass').value = ''; $('hpPass').placeholder = T('hpPass');
     var d = $('dlg'); d.querySelector('h3').textContent = tytul; d.querySelector('p').textContent = tresc;
-    $('yes').textContent = tak; $('pads').checked = false; d.querySelector('label').hidden = !poduszki; $('yes').disabled = poduszki;
+    $('yes').textContent = tak; $('pads').checked = false; d.querySelector('label').hidden = !poduszki; d.querySelector('label span').textContent = T(poduszki || 'pads'); $('yes').disabled = !!poduszki;
     $('pads').onchange = function () { $('yes').disabled = !this.checked; };
     return new Promise(function (ok) {
       var wynik = false;
@@ -155,7 +155,7 @@
   $('backup').onclick = function () { rob('kopia').then(function (r) { if (r) { powiedz(T('doneBackup', { x: r.plik })); kopie(); } }); };
   $('unlock').onclick = function () { rob('odblokuj').then(function (r) { if (r) { powiedz(T('doneUnlock')); odswiez(); } }); };
   $('reset').onclick = function () {
-    pytaj(T('resetTitle'), T(stan.inna ? 'canonText' : 'resetText'), T('reset'), true).then(function (ok) {
+    pytaj(T('resetTitle'), T(stan.inna ? 'canonText' : 'resetText'), T('reset'), 'pads').then(function (ok) {
       if (ok) rob('zeruj', true).then(function (r) { if (r) powiedz(T('doneReset')); odswiez(); });
     });
   };
@@ -217,7 +217,7 @@
   $('traceGo').onclick = function () { $('traces').close(); var stop = sladTrwa; rob(stop ? 'slad_stop' : 'slad_start').then(function (r) { if (r) { oknoSladu(stop ? r : null); if (stop && stan) odswiez(); } }); };
   $('traces').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
   $('probes').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
-  window.PakerInstrukcje.forEach(function (x) {
+  window.PakerInstrukcje.sort(function (a, b) { return a.marka.localeCompare(b.marka); }).forEach(function (x) {
     var i = document.documentElement.lang === 'pl' ? 0 : 1, d = el('details'), o = el('ol');
     d.appendChild(el('summary', '', x.marka + ' – ' + x.t[i])); x.k[i].forEach(function (t) { o.appendChild(el('li', '', t)); }); d.appendChild(o); $('guideList').appendChild(d);
   });

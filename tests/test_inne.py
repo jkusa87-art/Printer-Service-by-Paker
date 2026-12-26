@@ -114,12 +114,151 @@ def test_canon_brak_potwierdzenia_to_blad(tmp_path):
 
 def test_canon_konserwacja():
     m = canon.model("G3010 series")
-    assert canon.operacje(m) == ["dysze", "czyszczenie", "mocne", "rolki", "platen"]
+    assert canon.operacje(m) == ["dysze", "czyszczenie", "mocne", "plukanie", "rolki", "platen"]
     z = canon.zadanie(m, "dysze", "20260101000000", "1")
     assert b"<ivec:type>nozzle_check</ivec:type>" in z and z.count(b"<?xml") == 4
     # wzorzec porównany bajt w bajt z ivec.c z canon-universal-driver
     assert hashlib.sha256(z).hexdigest()[:16] == "0f3983be42a85f2e"
     assert canon.model("G9999") is None and canon.operacje(None) == []
+
+
+ID_G1010 = {"marka": "Canon", "model": "G1010 series", "polecenia": "BJRaster3,IVEC", "serial": "", "surowe": ""}
+
+
+def test_canon_g1010():
+    m = canon.model("G1010 series", "BJRaster3,IVEC")
+    assert canon.operacje(m) == ["dysze", "czyszczenie", "mocne", "plukanie", "tusz", "rolki", "platen"]
+    assert canon.model("G2010 series", "BJRaster3,NCCe,IVEC")["model"] == "G2010 series"
+    assert canon.model("G1010 series") is None and canon.model("G1000 series", "BJL,BJRaster3,IVEC") is None
+    assert "tusz" not in canon.operacje(canon.model("G3010 series", "BJRaster3,IVEC"))
+    z = canon.zadanie(m, "tusz", opis="1")
+    assert b"<ivec:inkgroup>all</ivec:inkgroup><ivec:type>inkcounterreset</ivec:type><ivec:jobID>00000002</ivec:jobID>" in z
+    assert b"vcn" not in z and b"datetime" not in z and z.count(b"<?xml") == 3
+    assert b"<ivec:type>choke</ivec:type>" in canon.zadanie(m, "plukanie")
+
+
+def odp_stan(s, d="", k=""):
+    return (f"<?xml ?><cmd><ivec:operation>GetStatusResponse</ivec:operation><ivec:status>{s}</ivec:status><ivec:status_detail>{d}"
+            f"</ivec:status_detail><ivec:current_support_code>{k}</ivec:current_support_code></cmd>").encode()
+
+
+def test_canon_stan():
+    s = lambda *a: canon.stan(odp_stan(*a).decode())
+    assert s("idle") == {"stoi": False, "zajeta": False, "blad": None}
+    assert s("stopped", "AttentionRequired", "5200")["blad"] == "5200 – układ tuszu lub głowica"
+    assert s("stopped", "", "1234") == {"stoi": True, "zajeta": False, "blad": "1234"}
+    assert s("processing")["zajeta"] and canon.stan("<ivec:status>idle</ivec:status>") is None
+
+
+class CanonUsb:
+    """Udaje G1010: na każdy odczyt odpowiada całym dokumentem stanu, pierwszy jest zaległy."""
+
+    def __init__(self, stany):
+        self.stany, self.zadania, self.zalegly = stany, [], b""
+
+    def write(self, b, _ms):
+        if canon.STAN.startswith(b):
+            self.zalegly = odp_stan("idle")
+        else:
+            self.zadania.append(b)
+            if b.endswith(b"</cmd>") and len(self.stany) > 1:
+                self.stany.pop(0)
+        return len(b)
+
+    def read(self, _n, _ms):
+        b, self.zalegly = self.zalegly or odp_stan(*self.stany[0]), b""
+        return b
+
+    def close(self):
+        pass
+
+
+def canon_usb(monkeypatch, stany, opis=ID_G1010):
+    import epson_usb.backends as b
+    u = CanonUsb(stany)
+    monkeypatch.setattr(b, "open_transport", lambda **k: u)
+    monkeypatch.setattr(inne.Inna, "CZEKAJ", 0)
+    return u, inne.Inna({"typ": "usbinne", "id": "x", "marka": "Canon", "nazwa": "Canon G1010 series", "id1284": opis}, dr.Blad)
+
+
+def test_canon_usb_polecenie_i_stan(monkeypatch):
+    u, d = canon_usb(monkeypatch, [("idle",), ("processing",)])
+    r = d.czytaj()
+    assert r["gotowa"] and r["blad"] is None and "tusz" in r["konserwacja"]
+    d.konserwuj("plukanie")
+    assert b"<ivec:type>choke</ivec:type>" in b"".join(u.zadania)
+    r = d.czytaj()
+    assert r["gotowa"] is None and r["stan"] == "pracuje"
+    u.zadania.clear()
+    with pytest.raises(dr.Blad) as e:  # zajętej drukarce nic nie wysyłamy
+        d.konserwuj("czyszczenie")
+    assert e.value.kod == "nie_gotowa" and not u.zadania
+
+
+def test_canon_usb_bledy(monkeypatch):
+    u, d = canon_usb(monkeypatch, [("stopped", "AttentionRequired", "5B00")])
+    r = d.czytaj()
+    assert r["gotowa"] is False and r["blad"].startswith("5B00")
+    with pytest.raises(dr.Blad) as e:
+        d.konserwuj("czyszczenie")
+    assert e.value.kod == "nie_gotowa" and "5B00" in e.value.szczegoly and not u.zadania
+    u, d = canon_usb(monkeypatch, [("idle",), ("stopped", "AttentionRequired", "5200")])
+    d.czytaj()
+    with pytest.raises(dr.Blad) as e:
+        d.konserwuj("czyszczenie")
+    assert e.value.kod == "operacja" and "5200" in e.value.szczegoly
+
+
+def test_canon_bez_odpowiedzi_dziala_jak_dawniej(monkeypatch):
+    u, d = canon_usb(monkeypatch, [("idle",)])
+    monkeypatch.setattr(u, "read", lambda n, ms: time.sleep(0.05) or b"")
+    assert d.czytaj()["gotowa"] is None
+    d.konserwuj("dysze")
+    assert b"nozzle_check" in b"".join(u.zadania)
+
+
+def test_canon_android_czyta_identyfikator_przy_polaczeniu(monkeypatch):
+    class P:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def ioctl(self, *_a):
+            return b"\0\x40MFG:Canon;CMD:BJRaster3,IVEC;MDL:G1010 series;SN:77;\0"
+    _u, d = canon_usb(monkeypatch, [("idle",)], {**ID_G1010, "polecenia": ""})
+    monkeypatch.setattr(usbwin, "otworz", lambda s: P())
+    r = d.czytaj()
+    assert "plukanie" in r["konserwacja"] and r["serial"] == "77"
+
+
+# ───── wyszukiwanie USB na Windows ─────
+def test_usb_wszystkie_marki():
+    g = "{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"
+    ids = {"04a9&pid_183c": b"MFG:Canon;MDL:G1010 series;CMD:BJRaster3,IVEC;", "03f0&pid_1111": b"MFG:HP;MDL:HP ENVY 5000;CMD:PCL;"}
+
+    class P:
+        def __init__(self, s):
+            self.s = s
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def ioctl(self, *_a):
+            b = next((v for k, v in ids.items() if k in self.s and "mi_02" not in self.s), None)
+            if not b:
+                raise OSError("brak")
+            return len(b).to_bytes(2, "big") + b + b"\0"
+    w = usbwin.ze_sciezek([f"\\\\?\\usb#vid_{x}#{g}" for x in (
+        "04b8&pid_118a&mi_01#7&1&0&0001", "04a9&pid_183c&mi_02#7&2&0&0002", "04a9&pid_183c&mi_00#7&2&0&0000", "04a9&pid_183c&mi_00#7&9&0&0000",
+        "03f0&pid_1111#abc", "04a9&pid_12fe#5&1", "ffff&pid_0001#1")], P)
+    assert [(x["typ"], x["nazwa"]) for x in w] == [
+        ("usbinne", "Canon G1010 series"), ("usbinne", "Canon G1010 series"), ("usbinne", "HP ENVY 5000"), ("canonserwis", "Canon – tryb serwisowy")]
+    assert "mi_00" in w[0]["id"]
 
 
 # ───── inne ─────

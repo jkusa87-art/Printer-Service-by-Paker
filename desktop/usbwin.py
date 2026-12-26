@@ -36,6 +36,23 @@ if WIN:
                                    wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
     _k.CloseHandle.argtypes = [wintypes.HANDLE]
 
+    def sciezki(klasa=None):
+        """Ścieżki interfejsów USBPRINT wszystkich marek. Biblioteka epson-usb podaje tu tylko Epsona."""
+        from epson_usb.backends import usbprint_win as w
+        s, klasa, out = w._api().setupapi, klasa or w.USBPRINT_GUID, []
+        h = s.SetupDiGetClassDevsW(ctypes.byref(klasa), None, None, w.DIGCF_PRESENT | w.DIGCF_DEVICEINTERFACE)
+        if not h or h == w.INVALID_HANDLE_VALUE:
+            return out
+        try:
+            while True:
+                d = w.SP_DEVICE_INTERFACE_DATA()
+                d.cbSize = ctypes.sizeof(d)
+                if not s.SetupDiEnumDeviceInterfaces(h, None, ctypes.byref(klasa), len(out), ctypes.byref(d)):
+                    return [x for x in out if x]
+                out.append(w._device_interface_path(h, d))
+        finally:
+            s.SetupDiDestroyDeviceInfoList(h)
+
     class Port:
         def __init__(self, sciezka):
             self.h = _k.CreateFileW(sciezka, 0xC0000000, 3, None, 3, 0, None)
@@ -74,6 +91,12 @@ def wpis(sciezka, vid, pid, opis):
             "nazwa": "Canon – tryb serwisowy" if serwis else nazwa, "opis": f"{vid}:{pid}", "id1284": opis}
 
 
+def czytaj_id(port):
+    """Identyfikator IEEE 1284 z otwartego portu; dwa pierwsze bajty to długość."""
+    r = port.ioctl(IOCTL_ID, b"", 1024)
+    return rozbij_id(r[2:].split(b"\0")[0].decode("latin-1"))
+
+
 def otworz(sciezka):
     return DOSTAWCA["port"](sciezka) if "port" in DOSTAWCA else Port(sciezka)
 
@@ -82,29 +105,24 @@ def lista():
     """Wszystkie drukarki USB poza Epsonem (Epsona obsługuje osobny silnik)."""
     if "lista" in DOSTAWCA:
         return [wpis(*x) for x in DOSTAWCA["lista"]()]
-    if not WIN:
-        return []
-    from epson_usb.backends import find_devices
-    out, byly = [], set()
-    for vid, marka in MARKI.items():
-        if vid == "04b8":
+    return ze_sciezek(sciezki(), Port) if WIN else []
+
+
+def ze_sciezek(sc, port):
+    out = {}
+    for sciezka in sc:
+        m = re.search(r"vid_([0-9a-f]{4})&pid_([0-9a-f]{4})", sciezka, re.I)
+        vid, pid = (m[1].lower(), m[2].lower()) if m else ("", "")
+        if vid == "04b8" or vid not in MARKI:
             continue
-        for d in find_devices(backends=["usbprint"], vendor_id=int(vid, 16)):
-            sciezka = d.path
-            m = re.search(r"vid_([0-9a-f]{4})&pid_([0-9a-f]{4})", sciezka, re.I)
-            if not m or m[1].lower() != vid:
-                continue
-            klucz = re.sub(r"&mi_[0-9a-f]{2}", "", sciezka.lower())
-            pid = m[2].lower()
-            opis = {"marka": marka, "model": "", "polecenia": "", "serial": "", "surowe": ""}
-            try:
-                with Port(sciezka) as p:
-                    r = p.ioctl(IOCTL_ID, b"", 1024)
-                    opis = rozbij_id(r[2:].split(b"\0")[0].decode("latin-1")) if len(r) > 2 else opis
-            except OSError:
-                pass
-            if klucz in byly and not opis["model"]:
-                continue
-            byly.add(klucz)
-            out.append(wpis(sciezka, vid, pid, opis))
-    return out
+        opis = {"marka": MARKI[vid], "model": "", "polecenia": "", "serial": "", "surowe": ""}
+        try:
+            with port(sciezka) as p:
+                opis = czytaj_id(p)
+        except OSError:
+            pass
+        # Urządzenie wielofunkcyjne bywa widoczne kilka razy; zostaje wpis, który się przedstawił.
+        klucz = re.sub(r"&mi_[0-9a-f]{2}(#.*?)&[0-9a-f]{4}(?=#)", r"\1", sciezka.lower())
+        if klucz not in out or opis["model"] and not out[klucz]["id1284"]["model"]:
+            out[klucz] = wpis(sciezka, vid, pid, opis)
+    return list(out.values())

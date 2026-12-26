@@ -1,10 +1,12 @@
-Śledzenie innych programów i szukanie licznika w nieznanych Epsonach.
+Ważna poprawka dla Windows i nowe funkcje Canona.
 
-- **Śledź inny program (Windows):** nagrywa, co inny program serwisowy (np. WIC Reset) wysyła do drukarki kablem USB. Dla Epsona pokazuje klucze, zapisane komórki i pasujące modele, dla Canona rozszyfrowane polecenia trybu serwisowego. Pamięć Epsona porównuje przed i po
-- nagrywanie wymaga darmowego sterownika USBPcap; bez niego działa samo porównanie pamięci Epsona
-- zapisywane są tylko drukarki, a surowe nagranie z innymi urządzeniami USB jest od razu kasowane
-- **Znajdź licznik:** program trzy razy odczytuje pamięć drukarki, a między odczytami dwa razy czyścisz głowicę (z programu albo z panelu). Pokazuje komórki, które rosły po każdym czyszczeniu, i znane modele z licznikiem w tym samym miejscu
-- szukanie niczego nie zapisuje w drukarce; raport trafia do folderu zapisu
-- gdy pasuje znany model, można go wybrać i wyzerować licznik zwykłą drogą, z kopią i sprawdzeniem
+- **Naprawione: „Szukaj na USB” w Windows pokazuje też drukarki Canon, HP, Brother, Samsung i inne.** Wcześniej po kablu widać było tylko Epsony, więc nie działały też tryb serwisowy i konserwacja Canona przez USB
+- **Canon G1010 i ta sama linia (np. G2010):** test dysz, czyszczenie, płukanie układu tuszu, rolki i zerowanie poziomu tuszu po dolaniu
+- **Płukanie układu tuszu** także w innych Canonach z serii G, GM i GX, których sterownik to obsługuje
+- **Stan Canona po kablu:** gotowa, pracuje albo kod błędu (np. 5B00, 5200). Program nie wysyła poleceń do drukarki zajętej lub z błędem
+- Android: konserwacja Canona przez USB OTG
+- **Nowe instrukcje z panelu:** kody serwisowe Brothera, ukryte menu HP OfficeJet Pro, liczniki i moduł bębna Samsunga, miganie diod Canona G1010, poziom tuszu w G1030, zablokowany tryb serwisowy MG2900
+
+Zerowanie poziomu tuszu to nie to samo co zerowanie 5B00. Błędu 5B00 w G1010, G2010 i G3010 program nadal nie kasuje.
 
 Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach.

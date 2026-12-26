@@ -2,6 +2,7 @@
 """Canon: konserwacja (IVEC) i licznik pochłaniacza serii G6000 i G7000 w trybie serwisowym.
 
 Polecenia IVEC i dane modeli: canon-universal-driver (GPL-3.0).
+Seria G1010, płukanie, zerowanie poziomu tuszu i kody błędów: canon-g1010-ivec (MIT).
 Protokół serwisowy i szyfr: canon-megatank-reset (zlib, Jess Sullivan) oraz jego
 przeróbka na Windows canon-g6000-win (zlib); seria G7000: Fixma Pixma (zlib).
 Ten plik to zmieniona wersja tych projektów."""
@@ -24,21 +25,54 @@ _K = "</ivec:param_set></ivec:contents></cmd>"
 STAN = (f'{_D}<cmd {_I}><ivec:contents><ivec:operation>GetStatus</ivec:operation>'
         f'<ivec:param_set servicetype="print"></ivec:param_set></ivec:contents></cmd>').encode()
 OPERACJE = {"dysze": ("TestPrint", "nozzle_check", None), "czyszczenie": ("Cleaning", "regular", "all"),
-            "mocne": ("Cleaning", "deep", "all"), "rolki": ("RollerCleaning", "roller", None),
+            "mocne": ("Cleaning", "deep", "all"), "plukanie": ("Cleaning", "choke", "all"),
+            "tusz": ("Cleaning", "inkcounterreset", "all"), "rolki": ("RollerCleaning", "roller", None),
             "platen": ("RollerCleaning", "platen", None)}
+
+# G1010 sprawdził autor canon-g1010-ivec; modele z tej samej linii mają ten sam sterownik Canona.
+_G1010 = {"model": "G1010 series", "device_id": "", "protocol": 1, "datetime": False, "maint_style": "ivec",
+          "maint_datetime": False, "maint_hostenv": False,
+          "maint": {"Cleaning": {t: ["all", "group1", "group2"] for t in ("regular", "deep", "choke", "inkcounterreset")},
+                    "RollerCleaning": {"roller": [], "platen": []}, "TestPrint": {"nozzle_check": []}}}
 
 
 def _norm(s):
     return re.sub(r"[^A-Z0-9]", "", re.sub(r"(?i)\b(canon|pixma|maxify|series)\b", "", s).upper())
 
 
-def model(nazwa):
-    n = _norm(nazwa)
+def model(nazwa, polecenia=""):
+    n, jezyki = _norm(nazwa), {x.strip().upper() for x in polecenia.split(",")}
     for m in BAZA:
         mdl = re.search(r"MDL:([^;]+)", m["device_id"] or "")
         if n and n in (_norm(m["model"]), _norm(mdl[1]) if mdl else None):
             return m
+    if re.fullmatch(r"G[12]\d\d0", n) and {"BJRASTER3", "IVEC"} <= jezyki and "BJL" not in jezyki:
+        return {**_G1010, "model": n + " series"}
     return None
+
+
+# Kody z instrukcji Canona; reszta pokazuje się samym numerem.
+KODY = {"1000": "brak papieru", "1300": "zacięcie papieru", "5B00": "pełny pochłaniacz tuszu", "5B01": "pełny pochłaniacz tuszu",
+        "5200": "układ tuszu lub głowica", "5205": "układ tuszu lub głowica", "5206": "układ tuszu lub głowica"}
+SZCZEGOLY = {"MediaEmpty": "brak papieru", "MediaJam": "zacięcie papieru", "DoorOpen": "otwarta pokrywa",
+             "MarkerSupplyAttention": "sprawdź tusz"}
+ZAJETA = {"processing", "printing", "busying", "canceling", "waitingprint"}
+
+
+def stan(tekst):
+    """Ostatni GetStatusResponse z odpowiedzi drukarki albo None."""
+    tekst = tekst[:tekst.rfind("</cmd>") + 6] if "</cmd>" in tekst else ""
+
+    def pole(k):
+        w = re.findall(rf"<ivec:{k}>([^<]*)</ivec:{k}>", tekst)
+        return w[-1].strip() if w else ""
+    s, d, kod = pole("status"), pole("status_detail"), pole("current_support_code") or pole("error_code")
+    if not s:
+        return None
+    kod = "" if kod == "0" else kod.upper()
+    opis = KODY.get(kod) or SZCZEGOLY.get(d) or ""
+    stoi = s in ("stopped", "notready") or d in ("MediaEmpty", "MediaJam", "DoorOpen", "AttentionRequired")
+    return {"stoi": stoi, "zajeta": not stoi and s in ZAJETA, "blad": " – ".join(x for x in (kod, opis) if x) or ("wymaga uwagi" if stoi else None)}
 
 
 def operacje(m):

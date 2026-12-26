@@ -7,7 +7,7 @@ from pathlib import Path
 T = Path(tempfile.mkdtemp())
 os.environ["PAKER_DANE"] = str(T / "dane")
 R = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(R / "desktop"))
+sys.path[:0] = [str(R / "desktop"), str(R / "tests")]
 import folder  # noqa: E402
 from api import Api  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
@@ -111,6 +111,30 @@ with sync_playwright() as pw:
     p.click("#maint button:nth-child(2)")
     assert p.is_visible("#hpPass")
     p.keyboard.press("Escape")
+    # Canon G1010 po kablu: stan, płukanie dopiero po potwierdzeniu pełnych zbiorników
+    import epson_usb.backends as eb
+    import test_inne
+    usb = test_inne.CanonUsb([("idle",), ("processing",)])
+    prawdziwy, eb.open_transport = eb.open_transport, lambda **k: usb
+    inne.Inna.CZEKAJ = 0
+    import api as am
+    szukaj, am.szukaj_usb = am.szukaj_usb, lambda: [{"typ": "usbinne", "id": "x", "marka": "Canon", "nazwa": "Canon G1010 series",
+                                                     "opis": "04a9:183c", "id1284": test_inne.ID_G1010}]
+    p.click("#scanUsb")
+    p.wait_for_function("document.querySelector('#pname').innerText.includes('G1010')")
+    assert p.locator("#maint button").count() == 7
+    miesci_sie(p, "canon")
+    zrzut(p, "11-canon")
+    p.click("#maint button:nth-child(5)")
+    assert p.is_disabled("#yes") and "górnej kreski" in p.inner_text("#dlg label")
+    zrzut(p, "12-canon-tusz")
+    p.check("#pads")
+    p.click("#yes")
+    p.wait_for_selector("#msg:not(.bad):not([hidden])")
+    assert b"inkcounterreset" in b"".join(usb.zadania)
+    p.click("#refresh")
+    p.wait_for_function("document.querySelector('#state').innerText==='pracuje'")
+    eb.open_transport, am.szukaj_usb = prawdziwy, szukaj
     p.click("#guide")
     p.click("details summary")
     zrzut(p, "8-instrukcje")
