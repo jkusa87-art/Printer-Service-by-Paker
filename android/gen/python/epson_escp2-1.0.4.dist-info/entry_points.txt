@@ -1,2 +1,0 @@
-[console_scripts]
-epson_escp2 = epson_escp2.__main__:main

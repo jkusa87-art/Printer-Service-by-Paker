@@ -1,2 +1,0 @@
-[console_scripts]
-pyprintlpr = pyprintlpr.__main__:main
