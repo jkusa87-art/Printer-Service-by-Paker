@@ -39,6 +39,8 @@ def samotest():
         dyski = GUID(0x53F56307, 0xB6BF, 0x11D0, (0x94, 0xF2, 0x00, 0xA0, 0xC9, 0x1E, 0xFB, 0x8B))
         if not usbwin.sciezki(dyski):
             return 2
+        import skladnik
+        skladnik.jest()
         import slad
         slad.gotowy()
         import oprogramowanie
@@ -58,6 +60,10 @@ def main():
     if "--samotest" in sys.argv:
         return samotest()
     dziennik()
+    if sys.platform == "win32":
+        import skladnik
+        if not skladnik.zapewnij():
+            return 1
     import webview
     api = Api()
     api._okno = webview.create_window("Paker", str(BAZA / "web" / "index.html"), js_api=api,

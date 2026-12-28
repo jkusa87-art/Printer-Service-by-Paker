@@ -1,7 +1,7 @@
 name: Kompilacja i wydanie
 on:
   push:
-    branches: [main, 'wydaj-v*']
+    branches: [main, 'test-*', 'wydaj-v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +46,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'strony testowe' }
       - uses: actions/upload-artifact@v4
         with: { name: Strony-testowe, path: '${{ runner.temp }}/wydruki' }
+      - name: Instalator składnika WebView2 (Microsoft)
+        run: |
+          $f = "installer\MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $f
+          $s = Get-AuthenticodeSignature $f
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "Zły podpis instalatora WebView2: $($s.Status)" }
+
       - name: Instalator
         shell: pwsh
         run: |
@@ -73,8 +80,28 @@ jobs:
           if (-not (Test-Path "$pulpit\Obcy.lnk")) { throw 'usunięto obcy skrót' }
       - uses: actions/upload-artifact@v4
         with: { name: PrinterService-Windows, path: PrinterService-Windows.exe, if-no-files-found: error }
-  wydanie:
+  # Windows 10 bez składnika WebView2: instalator ma go dodać, a okno wstać na nim, a nie na silniku Internet Explorera
+  bez-webview2:
     needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: PrinterService-Windows }
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $wv = 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application'
+          Get-Process msedgewebview2, MicrosoftEdgeUpdate -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          Remove-Item $wv -Recurse -Force
+          Remove-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' pv
+          Start-Process .\PrinterService-Windows.exe /S -Wait
+          if (-not (Get-ChildItem $wv -Recurse -Filter msedgewebview2.exe -ErrorAction SilentlyContinue)) { throw 'instalator nie dodał WebView2' }
+          $p = Start-Process "$env:ProgramFiles\Printer Service by Paker\PakerPrinterService.exe" -PassThru
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { throw 'program się zamknął' }; if ($p.MainWindowTitle -and (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { "OK okno: $($p.MainWindowTitle)"; exit 0 } }
+          throw 'okno nie wstało na WebView2'
+  wydanie:
+    needs: [windows, bez-webview2]
     if: startsWith(github.ref, 'refs/heads/wydaj-v')
     runs-on: ubuntu-latest
     permissions:

@@ -1,4 +1,6 @@
-Nowe funkcje serwisowe. Wersja testowa.
+Program uruchamia się poprawnie także na komputerach z Windows 10 bez składnika Microsoft Edge WebView2: instalator sam go dodaje. Wersja testowa.
+
+W wersji 0.17.0 doszły:
 
 - **Testy wydruku** dla drukarek każdej marki: kolorowa strona testowa i test przejścia papieru z wybranego podajnika
 - **Epson:** drugi wzór testu dysz, czyszczenie delikatne, średnie i silne, osobno czarny i kolory, ładowanie tuszu (zależnie od modelu)
