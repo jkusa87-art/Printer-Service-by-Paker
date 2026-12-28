@@ -1,0 +1,14 @@
+../../bin/pyprintlpr,sha256=_k7nlw0IECaNuovpON-Eyw1pyQ53KixXO9Q6j9tbgPs,178
+pyprintlpr-1.1.1.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+pyprintlpr-1.1.1.dist-info/METADATA,sha256=oMGGZL28Cq5pMm4fnePVN0fuM9Hty6ECRic0T1Qt0Mo,15591
+pyprintlpr-1.1.1.dist-info/RECORD,,
+pyprintlpr-1.1.1.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+pyprintlpr-1.1.1.dist-info/WHEEL,sha256=mOdXR9C3wMVov7cSY8PY-XCzo3SmmWCHvGQr5csJoao,91
+pyprintlpr-1.1.1.dist-info/entry_points.txt,sha256=-vAAGD3zKKGm-QhIxrUcNsbo8LahyGeAh4oXwuiKSio,56
+pyprintlpr-1.1.1.dist-info/licenses/LICENSE.txt,sha256=5VTniLgiVkqBRBwM-2csTNCHOuAGatOA5TLcjHe-XMY,14104
+pyprintlpr-1.1.1.dist-info/top_level.txt,sha256=FWe5hEoNepxG1FUAQ15ZjLKnnEpb3Zk8n-idh9L67q0,11
+pyprintlpr/__init__.py,sha256=eX8nCWLgcE88wATfQsX5uqjCGApsNJtQb660i1AlvAQ,251
+pyprintlpr/__main__.py,sha256=-WE9-3P4r7FFuVY-fC5T64YwLiQvezAJ9BYloVr_bsg,903
+pyprintlpr/__version__.py,sha256=q8_5C0f-8mHWNb6mMw02zlYPnEGXBqvOmP3z0CEwZKM,22
+pyprintlpr/client.py,sha256=E4NaCJE40KivpZUyNM3YFt-VtqesJircJ2ieb0aZVv0,19688
+pyprintlpr/server_proxy.py,sha256=cBEbuYwqCczKaOdtTTPpUbcpViKc4TV42Tvwkku9bRs,59314

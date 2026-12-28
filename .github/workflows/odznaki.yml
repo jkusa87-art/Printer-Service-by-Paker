@@ -1,0 +1,34 @@
+name: Odznaki
+# Wersja i liczba pobrań na stronie repozytorium; obrazki leżą na osobnej gałęzi „odznaki”.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_run:
+    workflows: ['Kompilacja i wydanie']
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['.github/workflows/odznaki.yml', 'narzedzia/odznaki.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: odznaki
+jobs:
+  odznaki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" | jq 'add' > "$RUNNER_TEMP/w.json"
+          python3 narzedzia/odznaki.py "$RUNNER_TEMP/w.json" "$RUNNER_TEMP/o"
+          git config user.name PakerSoft.com
+          git config user.email PakerSoft@gmail.com
+          git checkout -q --orphan odznaki
+          git rm -rqf .
+          cp "$RUNNER_TEMP"/o/*.svg .
+          git add ./*.svg
+          git commit -qm 'Odznaki'
+          git push -qf origin odznaki

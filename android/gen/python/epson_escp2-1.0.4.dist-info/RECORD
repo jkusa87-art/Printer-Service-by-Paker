@@ -1,0 +1,16 @@
+../../bin/epson_escp2,sha256=98aKI2fwKxW6NBH06saSKVHOAH6VOpw7B3QNIJzRuTo,179
+epson_escp2-1.0.4.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+epson_escp2-1.0.4.dist-info/METADATA,sha256=_jyB34psk04ICXYrtZZI1glnZ5YpTQ4tGGTbyhY9NQ4,14920
+epson_escp2-1.0.4.dist-info/RECORD,,
+epson_escp2-1.0.4.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+epson_escp2-1.0.4.dist-info/WHEEL,sha256=mOdXR9C3wMVov7cSY8PY-XCzo3SmmWCHvGQr5csJoao,91
+epson_escp2-1.0.4.dist-info/entry_points.txt,sha256=fg6eaUJOPRi7PdnKxd5D0WoDOK5jyPMDQ7a_t0pB8uw,58
+epson_escp2-1.0.4.dist-info/licenses/LICENSE.txt,sha256=5VTniLgiVkqBRBwM-2csTNCHOuAGatOA5TLcjHe-XMY,14104
+epson_escp2-1.0.4.dist-info/top_level.txt,sha256=MbkGVgAVq3lVqat0tLmfSzgcsGU6VjtPih82XYVwrjY,12
+epson_escp2/__init__.py,sha256=kkFZecvlFrD55K34pfr7rArLSUm7A5HQ27CFiRoSqhw,358
+epson_escp2/__main__.py,sha256=keBlsC4qpbpfCgb7QT2uYMrAvtVkStxJO-ousTV51-g,10575
+epson_escp2/__version__.py,sha256=acuR_XSJzp4OrQ5T8-Ac5gYe48mUwObuwjRmisFmZ7k,22
+epson_escp2/epson_decode.py,sha256=bpf0wsOEsrz__8W2h8cNtqrQqma9Ns9ZBMjETtLPvyM,54502
+epson_escp2/epson_encode.py,sha256=SzQIsybXxWuzTcLIDbmv1HLxx8ns9TDnKfi2EJHbAF0,48196
+epson_escp2/sample.py,sha256=PWojTmLh3Ca0N4edMrhGVYPxqRpmw-ccIrS3HIXt9yw,10545
+epson_escp2/tri_attr.py,sha256=GT-vGk-RP4GN9CEtsvIFTBpNk6ZDVJew-_d13m9BzCA,9559

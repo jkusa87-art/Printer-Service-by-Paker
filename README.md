@@ -1,6 +1,29 @@
+<p align="center"><a href="https://github.com/jkusa87-art/Printer-Service-by-Paker/releases/latest"><img src="web/img/logo.png" width="120" alt="Serwis Drukarek by Paker"></a></p>
+
+<p align="center"><b>🇵🇱 Polski</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English</a></p>
+
+<p align="center">
+  <a href="https://github.com/jkusa87-art/Printer-Service-by-Paker/releases/latest"><img src="https://github.com/jkusa87-art/Printer-Service-by-Paker/blob/odznaki/wersja-pl.svg?raw=true" alt="Najnowsza wersja"></a>
+  <a href="https://github.com/jkusa87-art/Printer-Service-by-Paker/releases"><img src="https://github.com/jkusa87-art/Printer-Service-by-Paker/blob/odznaki/pobrania-pl.svg?raw=true" alt="Liczba pobrań"></a>
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-AGPL%20v3-green?style=for-the-badge" alt="AGPL v3"></a>
+  <img src="https://img.shields.io/badge/działa%20na-Windows-blue?style=for-the-badge" alt="Windows">
+</p>
+
 # Serwis Drukarek by Paker
 
 Darmowy program serwisowy do drukarek: stan, liczniki, konserwacja i zerowanie licznika poduszek. Wersja testowa. Używaj go tylko na własnych drukarkach albo za zgodą właściciela.
+
+## 📥 Pobierz
+
+Zawsze najnowsza wersja.
+
+| System | Plik |
+|---|---|
+| **Windows 10 i 11** | [`PrinterService-Windows.exe`](https://github.com/jkusa87-art/Printer-Service-by-Paker/releases/latest/download/PrinterService-Windows.exe) |
+
+Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego. Sumy kontrolne są w pliku `SHA256SUMS.txt` przy wydaniu.
+
+## Co działa
 
 | Marka | Co działa |
 |---|---|
