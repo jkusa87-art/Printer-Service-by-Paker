@@ -62,12 +62,14 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 | Brand | What works |
 |---|---|
-| Epson | status, memory backup, waste ink counter reset, error log, nozzle check, head cleaning (USB and network) |
+| Epson | status, memory backup, waste ink counter reset, error log, two nozzle patterns, several cleaning levels, ink charge, report file, EEPROM viewer and manual write (USB and network) |
 | Canon | status over network and USB, nozzle check, cleaning, ink flush; 5B00 reset for the G6000 and G7000 (firmware 1.050) series in service mode |
 | HP | status over network, page and jam counters, nozzle check, cleaning |
 | Brother | status over network, nozzle check and cleaning on inkjets |
 | others | status over network: toner or ink, pages, serial number, errors |
 
+- print tests for any brand installed in Windows: colour page and paper feed test from a chosen tray,
+- simple keyless Epson models (e.g. SX110, SX125, NX130, T22, TX120, L100, L200) are read and reset over USB only,
 - blocks writing when the chosen Epson model does not match the printer,
 - backs up memory before every write, verifies every cell and rolls back on failure,
 - restores a backup only to the same printer (matching serial number),

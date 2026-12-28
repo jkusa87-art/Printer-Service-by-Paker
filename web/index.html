@@ -24,6 +24,7 @@
     </div>
     <div id="list"></div>
     <button id="diag" class="link" data-t="diag"></button>
+    <button id="tests" class="link" data-t="testy"></button>
     <button id="soft" class="link" data-t="soft"></button>
     <button id="guide" class="link" data-t="guide"></button>
     <button id="trace" class="link" data-t="slad" hidden></button>
@@ -52,6 +53,8 @@
         <button id="find" data-t="licznik"></button>
         <button id="unlock" data-t="unlock"></button>
         <button id="refresh" data-t="refresh"></button>
+        <button id="report" data-t="raport"></button>
+        <button id="mem" data-t="eeprom"></button>
       </div>
       <div id="maintBox"><h3 data-t="maint"></h3><div class="acts" id="maint"></div></div>
     </div>
@@ -66,6 +69,12 @@
 <dialog id="probes"><button class="x" data-no aria-label="×">×</button><h3 data-t="zbadaj"></h3><p></p><div id="probeList"></div></dialog>
 <dialog id="finds"><button class="x" data-no aria-label="×">×</button><h3 data-t="licznik"></h3><p></p><div id="findList"></div><div class="acts"><button id="findClean" data-t="op_czyszczenie"></button><button id="findNext" class="primary" data-t="dalej"></button></div></dialog>
 <dialog id="traces"><button class="x" data-no aria-label="×">×</button><h3 data-t="slad"></h3><p></p><div id="traceList"></div><div class="acts"><button id="traceGet" data-t="sladPobierz"></button><button id="traceGo" class="primary"></button></div></dialog>
+<dialog id="testd"><button class="x" data-no aria-label="×">×</button><h3 data-t="testy"></h3><p data-t="testyInfo"></p>
+  <div class="pola"><label for="tPrn" data-t="testDruk"></label><select id="tPrn"></select><label for="tTray" data-t="testPodajnik"></label><select id="tTray"></select><label for="tN" data-t="testIle"></label><input id="tN" type="number" min="1" max="50" value="5"></div>
+  <div class="acts"><button id="tKolor" data-t="testKolor"></button><button id="tPapier" class="primary" data-t="testPapier"></button></div></dialog>
+<dialog id="memd" class="wide"><button class="x" data-no aria-label="×">×</button><h3 data-t="eeprom"></h3><p data-t="eepromInfo"></p><pre id="memHex" tabindex="0"></pre>
+  <div class="pola"><label for="mA" data-t="eepromAdres"></label><input id="mA" autocomplete="off" spellcheck="false" maxlength="5"><label for="mB" data-t="eepromBajty"></label><input id="mB" autocomplete="off" spellcheck="false"></div>
+  <label><input type="checkbox" id="mOk"> <span data-t="eepromPotw"></span></label><div class="acts"><button id="mGo" class="primary" data-t="eepromZapisz"></button></div></dialog>
 <dialog id="guides"><button class="x" data-no aria-label="×">×</button><h3 data-t="guide"></h3><div id="guideList"></div></dialog>
 <dialog id="diags" class="wide"><button class="x" data-no aria-label="×">×</button><h3 data-t="diag"></h3>
   <input id="diagQ" type="search" autocomplete="off" spellcheck="false"><div class="tabs" id="diagTabs"></div><div id="diagList"></div></dialog>

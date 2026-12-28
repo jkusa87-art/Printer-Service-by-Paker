@@ -62,11 +62,13 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 
 | Marka | Co działa |
 |---|---|
-| Epson | odczyt, kopia pamięci, zerowanie licznika poduszek, test dysz, czyszczenie głowicy (USB i sieć) |
+| Epson | odczyt, kopia pamięci, zerowanie licznika poduszek, dwa wzory testu dysz, czyszczenie głowicy na kilku poziomach, ładowanie tuszu, raport, podgląd i ręczny zapis pamięci EEPROM (USB i sieć) |
 | Canon | odczyt przez sieć; stan i kody błędów, test dysz i czyszczenie przez USB (ponad 160 modeli); płukanie układu tuszu (serie G, GM i GX); zerowanie poziomu tuszu (G1010 i ta sama linia); zerowanie 5B00 serii G6000 i G7000 (oprogramowanie 1.050) w trybie serwisowym |
 | HP | odczyt przez sieć, liczniki stron i zacięć, test dysz, czyszczenie |
 | Brother | odczyt przez sieć: toner, bęben, pas, fuser, strony; test dysz i czyszczenie w atramentowych (DCP-T, DCP-J, MFC-J) przez sieć; instrukcja zerowania z panelu |
 | inne | odczyt przez sieć: toner lub tusz, strony, numer seryjny, błędy |
+
+**Testy wydruku** działają z drukarką każdej marki zainstalowaną w Windows: kolorowa strona testowa oraz test przejścia papieru z wybranego podajnika (1–50 kartek z ramką i podziałką, na których widać krzywe pobieranie).
 
 Dla drukarek Epson:
 
@@ -74,6 +76,8 @@ Dla drukarek Epson:
 - rozpoznaje model, a zapis blokuje, gdy wybrany model nie pasuje do drukarki,
 - pokazuje dziennik ostatnich błędów i statystyki, jeśli baza zna ich adresy,
 - przed każdym zapisem robi kopię pamięci, po zapisie sprawdza każdą komórkę, a przy błędzie przywraca poprzednie wartości,
+- czyszczenie delikatne, średnie i silne tam, gdzie baza zna polecenie drukarki; osobne czyszczenie czarnego i kolorów,
+- proste modele bez klucza (np. SX110, SX125, NX130, T22, TX120, L100, L200) odczytuje i zeruje tylko przez USB,
 - przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
 - tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,
 - śledzenie innego programu serwisowego (Windows, sterownik [USBPcap](https://desowin.org/usbpcap/)): klucze, zapisane komórki, polecenia Canona,

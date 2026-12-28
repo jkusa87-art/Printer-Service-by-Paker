@@ -73,7 +73,7 @@
     stanKod(r); $('state').textContent = r.gotowa == null ? D(r.stan) || '–' : zle ? (r.inna && D(r.blad)) || T('attention') : T('ready');
     $('state').title = [r.stan, D(r.blad)].filter(Boolean).join(' · '); $('state').className = zle ? 'bad' : '';
     $('badge').textContent = r.typ === 'test' ? T('sim') : T(r.typ); $('badge').className = r.typ === 'test' ? 'sim' : '';
-    var n = r.inna ? (r.typ === 'canonserwis' && r.zerowanie ? T('exp') : '') : r.plyta && r.zerowanie ? T('plyta') : !r.model ? T('unknown') : r.wykryty && r.wykryty !== r.model && !r.pamiec ? T('e_inny_model', { x: r.wykryty }) : !r.pamiec && modele[r.model] ? T('locked') : !r.zerowanie ? T('noReset') : '';
+    var n = r.inna ? (r.typ === 'canonserwis' && r.zerowanie ? T('exp') : '') : r.plyta && r.zerowanie ? T('plyta') : !r.model ? T('unknown') : r.wykryty && r.wykryty !== r.model && !r.pamiec ? T('e_inny_model', { x: r.wykryty }) : !r.pamiec && modele[r.model] ? T('locked') : !r.zerowanie ? T('noReset') : ''; if (r.tylko_usb) n = T('jigUsb');
     $('note').textContent = n; $('note').hidden = !n;
     var w = $('waste'); w.textContent = ''; if (!r.liczniki.length) w.appendChild(el('p', 'muted', '–'));
     r.liczniki.forEach(function (c, i) {
@@ -88,7 +88,14 @@
     var da = $('data'); da.textContent = ''; $('dataBox').hidden = !(r.strony || []).length;
     (r.strony || []).forEach(function (x) { var d = el('div'); d.appendChild(el('span', 'muted', D(x.n))); if (/^Kody błędów/.test(x.n)) { d.appendChild(kody(x)); da.appendChild(d); return; } d.appendChild(el('b', '', typeof x.v === 'number' ? x.v.toLocaleString(document.documentElement.lang) : D(x.v))); da.appendChild(d); });
     var mb = $('maint'); mb.textContent = ''; $('maintBox').hidden = !(r.konserwacja || []).length;
-    (r.konserwacja || []).forEach(function (k) { var b = el('button', '', T('op_' + k)); b.type = 'button'; b.onclick = function () { konserwuj(k); }; mb.appendChild(b); });
+    var kon = r.konserwacja || [], ile = kon.length > 7 ? 2 : kon.length;
+    kon.slice(0, ile).forEach(function (k) { var b = el('button', '', T('op_' + k)); b.type = 'button'; b.onclick = function () { konserwuj(k); }; mb.appendChild(b); });
+    if (ile < kon.length) {
+      var wb = el('select'), w0 = el('option', '', T('wiecej')); w0.value = ''; wb.appendChild(w0); wb.id = 'maintMore'; wb.setAttribute('aria-label', T('wiecej'));
+      kon.slice(ile).forEach(function (k) { var o = el('option', '', T('op_' + k)); o.value = k; wb.appendChild(o); });
+      wb.onchange = function () { var k = wb.value; wb.value = ''; if (k) konserwuj(k); }; mb.appendChild(wb);
+    }
+    $('mem').hidden = !r.eeprom;
     $('reset').hidden = !!r.inna && r.typ !== 'canonserwis'; $('backup').hidden = !!r.inna;
     $('reset').disabled = !r.zerowanie; $('backup').disabled = !r.pamiec;
     $('unlock').hidden = r.pamiec || !!r.inna; $('probe').hidden = !!r.inna || !!r.wykryty || r.pamiec; $('find').hidden = !!r.inna || r.zerowanie || !!r.wykryty && !r.pamiec; $('unlock').disabled = !r.serial;
@@ -118,8 +125,8 @@
   document.addEventListener('paker-folder', kopie);
 
   function konserwuj(k) {
-    var hp = stan.marka === 'HP', druk = k === 'dysze' || k === 'raport', pelne = k === 'plukanie' || k === 'tusz';
-    pytaj(T('op_' + k), T(druk ? 'maintPaper' : pelne ? k + 'Text' : 'maintText') + (stan.typ === 'test' ? '' : ' ' + T('exp')), T('op_' + k), pelne && 'pelneZbiorniki', hp).then(function (ok) {
+    var hp = stan.marka === 'HP', druk = /^dysze/.test(k) || k === 'raport', pelne = k === 'plukanie' || k === 'tusz', duzo = k === 'ladowanie';
+    pytaj(T('op_' + k), (k === 'silne' ? T('silneText') + ' ' : '') + T(druk ? 'maintPaper' : pelne || duzo ? k + 'Text' : 'maintText') + (stan.typ === 'test' ? '' : ' ' + T('exp')), T('op_' + k), duzo ? 'ladowaniePotw' : pelne && 'pelneZbiorniki', hp).then(function (ok) {
       var h = $('hpPass').value; $('hpPass').value = '';
       if (ok) rob('konserwuj', k, hp ? h : '').then(function (r) { if (r) powiedz(T('doneMaint')); });
     });
@@ -298,6 +305,48 @@
     rob('aktualizuj', co, h, co === 'start').then(function (r) { if (!r) return; if (co === 'start') powiedz(T('softWyslano')); else setTimeout(otworzSoft, 4000); });
   }
   $('soft').onclick = otworzSoft;
+
+  /* Raport do pliku, w języku programu. */
+  function raport() {
+    var r = stan, w = [T('name') + ' by Paker', new Date().toLocaleString(document.documentElement.lang), ''], d = function (n, v) { if (v || v === 0) w.push(n + ': ' + v); };
+    d(T('model'), (r.marka ? r.marka + ' ' : '') + (r.model || r.nazwa || '')); d(T('serial'), r.serial); d(T('firmware'), r.firmware); d(T('state'), $('state').textContent.trim()); d('–', $('note').hidden ? '' : $('note').textContent);
+    var dzial = function (t, l) { if (l.length) w.push('', t, l.join('\n')); };
+    dzial(T('waste'), r.liczniki.map(function (c, i) { return '  ' + T('counter', { n: i + 1 }) + ': ' + (c.procent == null ? c.surowy : (c.szacunek ? '≈ ' : '') + c.procent + '%' + (c.surowy == null ? '' : ' (' + c.surowy + ')')); }));
+    dzial(T('ink'), r.tusze.map(function (t) { return '  ' + D(t.kolor) + ': ' + t.poziom + '%'; }));
+    dzial(T('data'), (r.strony || []).map(function (x) { return '  ' + D(x.n) + ': ' + (typeof x.v === 'number' ? x.v : D(x.v)); }));
+    return w.join('\n') + '\n';
+  }
+  $('report').onclick = function () { rob('raport', raport()).then(function (r) { if (r) powiedz(T('doneRaport', { x: r.plik })); }); };
+
+  /* Strony testowe przez sterownik Windows. */
+  function podajniki() {
+    var t = $('tTray'); t.textContent = ''; var a = el('option', '', T('testAuto')); a.value = ''; t.appendChild(a);
+    return api('podajniki', $('tPrn').value).then(function (r) { (r && r.ok || []).forEach(function (x) { var o = el('option', '', x); o.value = x; t.appendChild(o); }); });
+  }
+  $('tPrn').onchange = podajniki;
+  $('tests').onclick = function () {
+    rob('sterowniki').then(function (l) {
+      if (!l) return; if (!l.length) { powiedz(T('testBrak'), true); return; }
+      var s = $('tPrn'), szukany = stan && (stan.model || stan.nazwa || '').toLowerCase().replace(/^(epson|canon|hp|brother) /, ''); s.textContent = '';
+      l.forEach(function (x) { var o = el('option', '', x.n); o.value = x.n; if (szukany && (x.n + ' ' + x.s).toLowerCase().indexOf(szukany) >= 0 && !s.dataset.jest) { o.selected = true; s.dataset.jest = 1; } s.appendChild(o); });
+      delete s.dataset.jest; podajniki(); $('testd').showModal();
+    });
+  };
+  function test(co) { var n = Math.max(1, Math.min(50, Math.round(+$('tN').value) || 1)); $('testd').close(); rob('drukuj', co, $('tPrn').value, n, $('tTray').value, T(co === 'kolor' ? 'testKolor' : 'testPapier')).then(function (r) { if (r) powiedz(T('doneTest')); }); }
+  $('tKolor').onclick = function () { test('kolor'); }; $('tPapier').onclick = function () { test('papier'); };
+
+  /* Pamięć EEPROM: podgląd i ręczny zapis. */
+  function hex(n, d) { return ('000' + n.toString(16).toUpperCase()).slice(-d); }
+  function pokazPamiec(m) {
+    var w = []; for (var a = 0; a < 512; a += 16) { var r = []; for (var i = 0; i < 16; i++) r.push(m[a + i] == null ? '··' : hex(m[a + i], 2)); if (r.join('') !== new Array(17).join('··')) w.push(hex(a, 3) + '  ' + r.join(' ')); }
+    $('memHex').textContent = w.join('\n'); $('mOk').checked = false; $('mGo').disabled = true; $('mB').value = ''; $('memd').showModal();
+  }
+  $('mOk').onchange = function () { $('mGo').disabled = !this.checked; };
+  $('mem').onclick = function () { rob('pamiec').then(function (m) { if (m) pokazPamiec(m); }); };
+  $('mGo').onclick = function () {
+    var a = $('mA').value.trim().replace(/^0x/i, ''), n = /^[0-9a-f]{1,3}$/i.test(a) ? parseInt(a, 16) : -1; $('memd').close();
+    rob('wpisz', n, $('mB').value, true).then(function (r) { if (r) { powiedz(T('doneEeprom', { a: r.przed, b: r.po })); odswiez(); } else kopie(); });
+  };
   $('queue').onclick = function () { $('softs').close(); pytaj(T('kolejka'), T('kolejkaText'), T('kolejka'), false).then(function (ok) { if (ok) rob('kolejka', true).then(function (r) { if (r) powiedz(T('kolejkaOk')); }); }); };
   ['diags', 'softs'].forEach(function (i) { $(i).onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); }; });
   $('guide').onclick = function () { $('guides').showModal(); };

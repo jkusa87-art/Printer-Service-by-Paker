@@ -13,13 +13,68 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import inne
+import jig
 import modele
 import usbwin
 import epson_print_conf as silnik
 from epson_usb_bridge import usb_printer
 
 SiecEpson = silnik.EpsonPrinter
-UsbEpson = usb_printer(SiecEpson)
+
+
+class UsbEpson(usb_printer(SiecEpson)):
+    """Silnik przez USB; pamięć drukarek z trybem JIG czyta i zapisuje poza zwykłym protokołem."""
+    _jig = _nr = None
+
+    def __init__(self, *a, **kw):
+        self._dokad = {k: kw.get(k) for k in ("device", "backend")}
+        super().__init__(*a, **kw)
+
+    def surowy(self):
+        """Otwarty transport do tego samego interfejsu, na którym drukarka odpowiedziała; na Windows mówi o nim sama ścieżka."""
+        from epson_usb.backends import open_transport
+        self._koniec_jig()
+        t = self.usb.transport
+        self._nr = getattr(t.info, "interface", None) if t else self._nr
+        kw = {} if self._dokad["backend"] == "usbprint" or self._nr is None else {"interface": self._nr}
+        self.usb.close()
+        return open_transport(**self._dokad, **kw)
+
+    def _koniec_jig(self):
+        s, self._jig = self._jig, None
+        if s:
+            s.zamknij()
+
+    def _sesja(self):
+        if not self._jig:
+            self._jig = jig.Sesja(self.surowy())
+        return self._jig
+
+    def fetch_oid_values(self, *a, **kw):
+        self._koniec_jig()
+        return super().fetch_oid_values(*a, **kw)
+
+    def read_eeprom(self, oid, *a, **kw):
+        if not (self.parm or {}).get("jig"):
+            return super().read_eeprom(oid, *a, **kw)
+        v = self._sesja().czytaj(oid)
+        return None if v is None else f"{v:02X}"
+
+    def write_eeprom(self, oid, value, *a, **kw):
+        if not (self.parm or {}).get("jig"):
+            return super().write_eeprom(oid, value, *a, **kw)
+        przed = self._sesja().zapisz(oid, value)
+        if przed is None:
+            return False
+        if kw.get("report") is not None:
+            kw["report"].append((oid, przed, value, przed != value))
+        return True
+
+    def close(self):
+        self._koniec_jig()
+        super().close()
+
+
 PORTY = (9100, 515, 631)
 log = logging.getLogger("serwis")
 
@@ -122,8 +177,21 @@ def _symulator(zablokowana=False):
 # ───── konserwacja Epson: strumień sprawdzony na ET-2820 (epson-reset), zgodny z escputil ─────
 _WYJSCIE = bytes.fromhex("0000001B01") + b"@EJL 1284.4\n@EJL     \n" + b"\x1b@\x1b@"
 _POCZATEK, _KONIEC = b"\x1b(R\x08\0\0REMOTE1", bytes.fromhex("1B0000001B000C1B001B00")
+# NC …10 to drugi wzór dysz; CH …01 czyści tylko czarny, CH …02 tylko kolory (Epson-Waste-Reset, epson_escp2).
 KONSERWACJA = {"dysze": bytes.fromhex("5649020000004E43020000104E4302000000"),
-               "czyszczenie": bytes.fromhex("434802000000"), "mocne": bytes.fromhex("434802000010")}
+               "czyszczenie": bytes.fromhex("434802000000"), "dysze2": bytes.fromhex("5649020000004E43020000104E4302000010"),
+               "czarny": bytes.fromhex("434802000001"), "kolor": bytes.fromhex("434802000002"), "mocne": bytes.fromhex("434802000010")}
+GRUPY = {"czyszczenie": 0, "mocne": 0, "czarny": 1, "kolor": 2}
+POZIOMY = ("delikatne", "srednie", "silne", "ladowanie")  # polecenie serwisowe „||” 0x84, bajt poziomu z bazy
+
+
+def serwisowe(klucz, bajt):
+    """Treść polecenia „||” 0x84 (czyszczenie), jak w Epson-Waste-Reset ctrl::FactoryBody."""
+    return bytes([*klucz, 0x84, 0x7B, 0x42, bajt])
+
+
+def strumien_serwisowy(tresc):
+    return _WYJSCIE + b"\x1b|\0" + len(tresc).to_bytes(2, "little") + tresc
 
 
 def strumien(co):
@@ -206,8 +274,9 @@ class Drukarka:
         # Windows wpuszcza do interfejsu jeden program naraz, więc otwieramy go od nowa.
         self.p, self.nazwa, self.sciezka = zapas
 
-    @staticmethod
-    def _czyta(p):
+    def _czyta(self, p):
+        if (p.parm or {}).get("jig") and not self.usb:
+            return False
         try:
             return p.read_eeprom(next(iter(modele._komorki(p.parm)), 0)) is not None
         except Exception:
@@ -233,13 +302,14 @@ class Drukarka:
         if not self.model:
             st = self._stan()
             return {**self._opis(), **st, "pamiec": False, "zerowanie": False, "liczniki": [], "strony": [],
-                    "konserwacja": list(KONSERWACJA)}
+                    "konserwacja": self._operacje()}
         st = self._stan()
         komorki = modele.komorki(self.model)
         self.serial, self.firmware = st["serial"], st["firmware"]
         dostep = bool(komorki) and self._czyta(self.p)
         return {**self._opis(), **st, "pamiec": dostep, "plyta": bool(modele.BAZA[self.model].get("plyta")),
-                "strony": self._strony() if dostep else [], "konserwacja": list(KONSERWACJA),
+                "strony": self._strony() if dostep else [], "konserwacja": self._operacje(),
+                "eeprom": dostep and bool(self.p.parm.get("write_key")), "tylko_usb": bool(self.p.parm.get("jig")) and not self.usb,
                 "zerowanie": dostep and modele.mozna_zerowac(self.model),
                 "liczniki": self._liczniki() if dostep else []}
 
@@ -271,11 +341,19 @@ class Drukarka:
             # adresy są podane od najstarszego bajtu
             if None not in b and any(x != 0xFF for x in b):
                 out.append({"n": STATY[n], "v": int.from_bytes(bytes(b), "big")})
+        g = [self._bajt(a) for a in modele.BAZA[self.model].get("glowica", [])]
+        if g and None not in g and any(x not in (0, 0xFF) for x in g):
+            out.append({"n": "Identyfikator głowicy", "v": bytes(g).hex().upper()})
         return out + self._dziennik()
 
     # ── konserwacja ──
+    def _operacje(self):
+        p = modele.BAZA[self.model].get("poziomy", {}) if self.model else {}
+        o = list(KONSERWACJA)
+        return o[:2] + [k for k in POZIOMY[:3] if k in p] + o[2:] + [k for k in POZIOMY[3:] if k in p]
+
     def konserwuj(self, co, haslo=""):
-        if co not in KONSERWACJA:
+        if co not in self._operacje():
             raise Blad("brak_operacji")
         st = self._stan()
         # Bez odpowiedzi o stanie niczego nie wysyłamy: drukarka mogłaby wydrukować polecenie jako tekst.
@@ -283,23 +361,30 @@ class Drukarka:
             raise Blad("brak_polaczenia")
         if not st["gotowa"] or st["blad"]:
             raise Blad("nie_gotowa", st["blad"] or st["stan"])
-        if co != "dysze" and self.model and self._czyta(self.p) and any((x["procent"] or 0) >= 100 for x in self._liczniki()):
+        if not co.startswith("dysze") and self.model and self._czyta(self.p) and any((x["procent"] or 0) >= 100 for x in self._liczniki()):
             raise Blad("pelne_poduszki")
         if self.cel["typ"] == "test":
             return {}
-        if self.cel["typ"] == "lan":
-            ok = self.p.print_check_nozzles() if co == "dysze" else self.p.print_clean_nozzles(0, power_clean=co == "mocne")
+        dane = strumien(co) if co in KONSERWACJA else None
+        if dane is None:
+            tresc = serwisowe(self.p.parm["read_key"], modele.BAZA[self.model]["poziomy"][co])
+            odp = self.p.fetch_oid_values(self.p.epctrl_snmp_oid("||", tresc), label="czyszczenie")[0][1]
+            odp = bytes(odp) if isinstance(odp, (bytes, bytearray)) else b""
+            if b":84:OK" in odp:
+                return {}
+            # NA znaczy „nie wykonano”: wtedy, tylko przez USB, to samo polecenie idzie jeszcze raz jako dane wydruku.
+            if b":84:NA" not in odp or not self.usb:
+                raise Blad("operacja", odp.decode("latin-1").strip("\0\r\n\x0c"))
+            dane = strumien_serwisowy(tresc)
+        elif self.cel["typ"] == "lan":
+            ok = self.p.print_check_nozzles(1 if co == "dysze2" else 0) if co.startswith("dysze") else \
+                self.p.print_clean_nozzles(GRUPY[co], power_clean=co == "mocne")
             if not ok:
                 raise Blad("operacja")
             return {}
-        from epson_usb.backends import open_transport
-        # Ten sam interfejs, na którym drukarka odpowiedziała; na Windows mówi o nim sama ścieżka.
-        nr = getattr(self.p.usb.transport.info, "interface", None)
-        kw = {} if self.sciezka[0] == "usbprint" or nr is None else {"interface": nr}
-        self.p.usb.close()
-        t = open_transport(device=self.sciezka[1], backend=self.sciezka[0], **kw)
+        t = self.p.surowy()
         try:
-            dane, n = strumien(co), 0
+            n = 0
             while n < len(dane):
                 ile = t.write(dane[n:], 10000)
                 if ile <= 0:
@@ -371,7 +456,7 @@ class Drukarka:
         """Szuka klucza odczytu wśród znanych. Tylko czyta; o wyborze modelu decyduje człowiek."""
         rodziny = {}
         for n, w in modele.BAZA.items():
-            if modele.mozna_zerowac(n):
+            if modele.mozna_zerowac(n) and w["parm"]["read_key"]:
                 p = w["parm"]
                 k = (tuple(p["read_key"]), bytes(p["write_key"]), tuple(sorted(modele._komorki(p).items())))
                 rodziny.setdefault(tuple(p["read_key"]), {}).setdefault(k, []).append(n)
@@ -430,7 +515,7 @@ class Drukarka:
     def pusc(self):
         """Zwalnia kabel dla innego programu; następny odczyt otworzy go znowu."""
         if self.cel["typ"] == "usb":
-            self.p.usb.close()
+            self.p.close()
 
     def _znajdz_klucz(self):
         klucze = [tuple(self.p.parm["read_key"])] if self.p.parm and self.p.parm.get("read_key") else []
@@ -489,7 +574,7 @@ class Drukarka:
     # ── kopia ──
     def odczytaj_pamiec(self, zakres=None):
         komorki = modele.komorki(self.model)
-        adresy = sorted(set(range(256) if zakres is None else zakres) | set(komorki)
+        adresy = sorted(set((() if self.p.parm.get("jig") else range(256)) if zakres is None else zakres) | set(komorki)
                         | set(self.p.parm.get("waste_reset_commit", {})))
         out = {}
         for i, a in enumerate(adresy):
@@ -500,11 +585,16 @@ class Drukarka:
             raise Blad("odczyt", ", ".join(map(str, brak)))
         return out
 
-    def kopia(self, folder, powod="kopia"):
+    def kopia(self, folder, powod="kopia", dodatkowe=()):
         if not self.model:
             raise Blad("nieznany_model")
         serial = self._stan()["serial"]
         pamiec = self.odczytaj_pamiec()
+        for a in dodatkowe:
+            if pamiec.get(a) is None:
+                pamiec[a] = self._bajt(a)
+            if pamiec[a] is None:
+                raise Blad("odczyt", a)
         teraz = datetime.datetime.now()
         bezp = lambda s: re.sub(r"[^A-Za-z0-9-]+", "-", s or "bez-numeru").strip("-")
         nazwa = f"{bezp(self.model)}_{bezp(serial)}_{teraz:%Y-%m-%d_%H-%M-%S}"
@@ -547,7 +637,7 @@ class Drukarka:
         return list(modele.komorki(self.model)) + [a for a in self.p.parm.get("waste_reset_commit", {})
                                                    if a not in modele.komorki(self.model)]
 
-    def _wykonaj(self, operacja, pamiec):
+    def _wykonaj(self, operacja, pamiec, adresy=None):
         raport = []
         try:
             ok = operacja(raport)
@@ -555,7 +645,7 @@ class Drukarka:
             log.warning("zapis przerwany: %s", e)
             ok = False
         if not ok:
-            raise Blad("zapis" if self._cofnij(pamiec, self._adresy_zapisu()) else "zapis_czesciowy")
+            raise Blad("zapis" if self._cofnij(pamiec, adresy or self._adresy_zapisu()) else "zapis_czesciowy")
         return raport
 
     def zeruj(self, folder):
@@ -566,6 +656,29 @@ class Drukarka:
         przed = self._liczniki()
         raport = self._wykonaj(lambda r: self.p.reset_waste_ink_levels(report=r), pamiec)
         return {"plik": plik.name, "przed": przed, "po": self._liczniki(), "zmienione": sum(1 for r in raport if r[3])}
+
+    def pamiec(self):
+        """Cała pamięć do obejrzenia; niczego nie zapisuje."""
+        if not self.model or not self.p.parm.get("read_key"):
+            raise Blad("brak_klucza")
+        poprz, self.migawki = self.migawki, []
+        try:
+            return {str(a): v for a, v in self._migawka().items()}
+        finally:
+            self.migawki = poprz
+
+    def wpisz(self, folder, adres, hexy):
+        """Ręczny zapis kolejnych bajtów od podanego adresu: kopia, zapis ze sprawdzeniem, a przy błędzie powrót."""
+        czysty = re.sub(r"\s", "", str(hexy))
+        if not re.fullmatch(r"([0-9A-Fa-f]{2}){1,64}", czysty) or type(adres) is not int or not 0 <= adres <= 0x7FF:
+            raise Blad("zly_wpis")
+        if not self.model or not self.p.parm.get("write_key"):
+            raise Blad("brak_zerowania")
+        self._zgodny_model()
+        nowe = dict(enumerate(bytes.fromhex(czysty), adres))
+        plik, pamiec = self.kopia(folder, "przed ręcznym zapisem", nowe)
+        self._wykonaj(lambda r: all(self.p.write_eeprom(a, v, label="recznie", report=r) for a, v in nowe.items()), pamiec, nowe)
+        return {"plik": plik.name, "przed": " ".join(f"{pamiec[a]:02X}" for a in nowe), "po": " ".join(f"{v:02X}" for v in nowe.values())}
 
     def odblokuj(self):
         """Tymczasowe odblokowanie (do wyłączenia drukarki); nie zmienia pamięci."""

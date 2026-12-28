@@ -36,6 +36,16 @@ jobs:
           $s = Join-Path $env:RUNNER_TEMP 'slad'; New-Item -ItemType Directory $s | Out-Null
           $p = Start-Process dist\PakerPrinterService\PakerPrinterService.exe "--nagraj $s $PID" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$s\koniec")) { throw 'nagrywanie' }
+      - name: Strony testowe
+        shell: pwsh
+        run: |
+          $env:PAKER_DANE = Join-Path $env:RUNNER_TEMP 'dane'; $env:PAKER_WYDRUKI = Join-Path $env:RUNNER_TEMP 'wydruki'
+          New-Item -ItemType Directory $env:PAKER_WYDRUKI | Out-Null
+          pip install pytest
+          python -m pytest -rs tests/test_konserwacja.py
+          if ($LASTEXITCODE -ne 0) { throw 'strony testowe' }
+      - uses: actions/upload-artifact@v4
+        with: { name: Strony-testowe, path: '${{ runner.temp }}/wydruki' }
       - name: Instalator
         shell: pwsh
         run: |

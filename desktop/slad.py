@@ -188,7 +188,7 @@ def _epson(wyj, wej):
         zapisy[a] = w[0]
         linie.append(f"EEPROM 0x{a:02X}" + (f": 0x{odczyty[a]:02X}" if a in odczyty else "") + f" → 0x{w[0]:02X}")
     if zapisy:
-        znane = [n for n in modele.BAZA if modele.mozna_zerowac(n) and tuple(modele.BAZA[n]["parm"]["read_key"]) == tuple(rk)
+        znane = [n for n in modele.BAZA if modele.mozna_zerowac(n) and modele.BAZA[n]["parm"]["read_key"] and tuple(modele.BAZA[n]["parm"]["read_key"]) == tuple(rk)
                  and _pasuje(modele.komorki(n), modele.BAZA[n]["parm"].get("waste_reset_commit") or {}, zapisy)]
         if znane:
             linie.append("= " + ", ".join(sorted(znane)))

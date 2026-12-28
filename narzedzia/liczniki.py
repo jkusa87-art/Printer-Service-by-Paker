@@ -2,7 +2,7 @@
 """Buduje desktop/silnik/liczniki.json z database.json projektu Epson-Waste-Reset (Apache-2.0).
 Użycie: python narzedzia/liczniki.py ścieżka/database.json
 
-Bierzemy tylko dane do odczytu: wzory liczników z limitami, adresy dziennika błędów i statystyk."""
+Bierzemy wzory liczników z limitami, adresy dziennika błędów, statystyk i identyfikatora głowicy oraz poziomy czyszczenia."""
 import json
 import re
 import sys
@@ -29,6 +29,14 @@ def bajty(lista):
     return out
 
 
+def poziomy(c):
+    """Bajt polecenia dla poziomu. Sprawdzone są tylko jednobajtowe, a 0xFF znaczy „nie wiadomo, co zrobi”."""
+    out = {b: c["clean"][a] for a, b in (("gentle", "delikatne"), ("medium", "srednie"), ("strong", "silne")) if a in c.get("clean", {})}
+    if "normal" in c.get("charge", {}):
+        out["ladowanie"] = c["charge"]["normal"]
+    return {k: v[0] for k, v in out.items() if len(v) == 1 and v[0] != 255}
+
+
 def main(plik):
     if CEL.exists():
         CEL.unlink()
@@ -42,7 +50,7 @@ def main(plik):
         s = {**d["specs"].get(v.get("spec"), {}), **v}
         for u in nasze.get(norm(n), []):
             p = modele.BAZA[u]["parm"]
-            if s["rkey"] != p["read_key"][0] | p["read_key"][1] << 8:
+            if not p["read_key"] or s["rkey"] != p["read_key"][0] | p["read_key"][1] << 8:
                 continue
             opisy = [x for g in s.get("pad_groups", []) for x in g.get("counters", []) if x.get("max")]
             licz = sorted((x.get("slot", i), bajty(x["bytes"]), x["max"]) for i, x in enumerate(opisy))
@@ -56,7 +64,8 @@ def main(plik):
                         licz = []
             g = {"l": [[s_, x, mx] for s_, x, mx in licz],
                  "f": [[f["kind"], f["slot"], f["addresses"]] for f in s.get("fatal", [])],
-                 "s": {x["key"]: x["addresses"] for x in s.get("report", []) if x["key"] in STATY}}
+                 "s": {x["key"]: x["addresses"] for x in s.get("report", []) if x["key"] in STATY},
+                 "c": poziomy(s.get("cleaning") or {}), "h": (s.get("identity") or {}).get("head_id", [])}
             g = {k: w for k, w in g.items() if w}
             if g:
                 t = json.dumps(g, sort_keys=True)
@@ -68,7 +77,8 @@ def main(plik):
     opis = lambda u: json.dumps([modele.BAZA[u]["parm"]["read_key"], [modele.BAZA[u]["parm"].get(k) for k in modele.LICZNIKI]])
     wzory = {}
     for u, i in m.items():
-        wzory.setdefault(opis(u), set()).add(json.dumps(grupy[i].get("l")))
+        if set(grupy[i]) - {"c", "h"}:
+            wzory.setdefault(opis(u), set()).add(json.dumps(grupy[i].get("l")))
     for u, w in modele.BAZA.items():
         jeden = wzory.get(opis(u), set())
         if u not in m and "main_waste" in w["parm"] and len(jeden) == 1 and jeden != {"null"}:

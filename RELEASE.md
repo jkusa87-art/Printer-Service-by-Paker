@@ -1,12 +1,12 @@
-Pierwsze publiczne wydanie. Wersja testowa.
+Nowe funkcje serwisowe. Wersja testowa.
 
-- **Epson:** stan, liczniki, kopia pamięci, zerowanie licznika poduszek, dziennik błędów, test dysz i czyszczenie głowicy przez USB i sieć
-- **Canon:** stan i kody błędów, test dysz, czyszczenie, płukanie układu tuszu; zerowanie 5B00 serii G6000 i G7000 (oprogramowanie 1.050)
-- **HP, Brother i inne:** odczyt przez sieć, a w wielu atramentowych także czyszczenie
-- **diagnoza usterek:** wady wydruku z rysunkami, zacięcia według miejsca, hałasy, łączność, wyszukiwarka kodów błędów i odstępów powtarzających się śladów (po polsku i angielsku)
-- **sterowniki i oprogramowanie:** wersje sterowników w Windows, strony producentów, czyszczenie zawieszonej kolejki, aktualizacja oprogramowania drukarek HP i Brother przez sieć
-- instrukcje z panelu dla drukarek, których nie da się obsłużyć z komputera
+- **Testy wydruku** dla drukarek każdej marki: kolorowa strona testowa i test przejścia papieru z wybranego podajnika
+- **Epson:** drugi wzór testu dysz, czyszczenie delikatne, średnie i silne, osobno czarny i kolory, ładowanie tuszu (zależnie od modelu)
+- **Epson:** podgląd pamięci EEPROM i ręczny zapis bajtów, na przykład po wymianie płyty lub głowicy; przed zapisem powstaje kopia
+- **raport** o drukarce zapisywany do pliku
+- ponad 50 kolejnych modeli Epson, między innymi SX110, SX125, NX130, T22, TX120, L100 i L200, tylko przez kabel USB
+- identyfikator głowicy w danych drukarki
 
 Zerowanie nie opróżnia poduszek. Najpierw je wymień lub wyczyść, inaczej tusz może wylać się z drukarki.
 
-Sprawdzone na symulatorach, jeszcze nie na prawdziwych drukarkach. Używaj na własnych drukarkach albo za zgodą właściciela.
+Nowe funkcje Epson sprawdzono na symulatorach, jeszcze nie na prawdziwych drukarkach. Używaj na własnych drukarkach albo za zgodą właściciela.

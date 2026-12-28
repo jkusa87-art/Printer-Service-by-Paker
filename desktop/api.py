@@ -2,6 +2,7 @@
 """Most między oknem programu a silnikiem. Każda metoda zwraca {"ok": …} albo {"kod": …}."""
 import logging
 import re
+import subprocess
 import sys
 import threading
 import webbrowser
@@ -156,6 +157,43 @@ class Api:
 
     def sterowniki(self):
         return self._rob(oprogramowanie.sterowniki)
+
+    def podajniki(self, nazwa):
+        def f():
+            try:
+                return oprogramowanie.podajniki(str(nazwa))
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                raise Blad("druk", e)
+        return self._rob(f)
+
+    def drukuj(self, co, nazwa, ile, podajnik, tytul):
+        def f():
+            try:
+                oprogramowanie.drukuj(str(co), str(nazwa), int(ile), str(podajnik or ""), str(tytul)[:80])
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                raise Blad("druk", e)
+            return {}
+        return self._rob(f)
+
+    def raport(self, tekst):
+        """Zapisuje raport ułożony przez interfejs w języku użytkownika."""
+        def f():
+            d = self._wybrana()
+            nazwa = re.sub(r"[^A-Za-z0-9-]+", "-", d.nazwa or "drukarka").strip("-")
+            plik = folder.gotowy() / f"Raport_{nazwa}_{datetime.now():%Y-%m-%d_%H-%M-%S}.txt"
+            plik.write_text(str(tekst), "utf-8-sig", newline="\r\n")
+            return {"plik": plik.name}
+        return self._rob(f)
+
+    def pamiec(self):
+        return self._rob(lambda: self._epson().pamiec())
+
+    def wpisz(self, adres, hexy, potwierdzone):
+        def f():
+            if potwierdzone is not True:
+                raise Blad("potwierdz")
+            return self._epson().wpisz(folder.gotowy(), adres, hexy)
+        return self._rob(f)
 
     def kolejka(self, potwierdzone):
         def f():

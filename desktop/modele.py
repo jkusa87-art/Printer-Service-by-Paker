@@ -23,6 +23,10 @@ KONIEC_MODELE = ("ET-2850", "L4260", "L4268", "Workforce ST-C2100")
 ZMIERZONE = {"L1800": ([28, 29], 12480), "ET-2870": ([48, 49], 6346),
              **{f"ET-282{i}": ([48, 49], 6346) for i in (0, 1, 2, 3, 4, 5, 6, 8)}}
 
+# Proste Epsony bez klucza: pamięć dostępna tylko w trybie JIG przez USB (jig.py). Limity zna Epson-Waste-Reset dla tych 14.
+JIG_ZMIERZONE = {f"{a}{b}" for a, b in (("NX", 110), ("NX", 115), ("SX", 110), ("SX", 115), ("SX", 117), ("SX", 119), *(("TX", x) for x in (110, 111, 112, 113, 114, 115, 117, 119)))}
+JIG_WZORY = [[0, [[532, 255, 1], [533, 255, 256]], 7300], [1, [[534, 255, 1], [535, 255, 256]], 38900]]
+
 LICZNIKI = ("main_waste", "borderless_waste", "first_waste", "second_waste", "third_waste")
 
 
@@ -94,6 +98,19 @@ def _wczytaj():
         for n in nazwy:
             if n not in baza:
                 baza[n] = {"zrodlo": "reinkpy", "parm": parm, "szacunek": bool(szac), "pary": pary, "plyta": plyta}
+    # Dopiero teraz modele bez klucza: jeśli nazwa ma już wpis z kluczem, klucz ma pierwszeństwo.
+    for g in grupy:
+        pary = [m["addr"] for m in g.get("mem", []) if m.get("desc", "").lower().startswith("waste counter")]
+        if "rkey" in g or [532, 533] not in pary or [534, 535] not in pary:
+            continue
+        for n in [*g.get("models", []), *(["NX120"] if "TXNX120" in g.get("models", []) else [])]:
+            baza.setdefault(n, {"zrodlo": "reinkpy", "szacunek": False, "pary": [p for p in pary if len(p) == 2],
+                                "wzory": JIG_WZORY if n in JIG_ZMIERZONE else [],
+                                "parm": {"read_key": [], "jig": True, "raw_waste_reset": {a: 0 for p in pary for a in p}}})
+    # Epson-Waste-Reset opisuje te pary jednym wpisem (np. „WorkForce 320/325”).
+    for n in (320, 520, 610, 620, 630):
+        if f"WorkForce {n}" in baza:
+            baza.setdefault(f"WorkForce {n + 5}", dict(baza[f"WorkForce {n}"]))
     # EP-M476T: sprawdzony od początku do końca na prawdziwej drukarce (projekt padzero).
     wzor = baza["ET-4800"]["parm"]
     baza.setdefault("EP-M476T", {"zrodlo": "padzero", "parm": {k: v for k, v in wzor.items() if k != "stats"}, "szacunek": False})
@@ -114,7 +131,7 @@ def _wczytaj():
         d = json.loads(plik.read_text("utf-8"))
         for n, i in d["modele"].items():
             g = d["grupy"][i]
-            baza[n].update(wzory=g.get("l", []), dziennik=g.get("f", []), statystyki=g.get("s", {}))
+            baza[n].update(wzory=g.get("l", []), dziennik=g.get("f", []), statystyki=g.get("s", {}), poziomy=g.get("c", {}), glowica=g.get("h", []))
     return baza
 
 
@@ -132,7 +149,7 @@ def komorki(model):
 
 def mozna_zerowac(model):
     p = BAZA.get(model, {}).get("parm", {})
-    return bool(p.get("write_key") and _komorki(p)) and not p.get("waste_reset_commit_error")
+    return bool((p.get("write_key") or p.get("jig")) and _komorki(p)) and not p.get("waste_reset_commit_error")
 
 
 def _norm(s):

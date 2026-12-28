@@ -4,6 +4,7 @@
 HP: drukarka sama pobiera i wgrywa plik od producenta, my tylko wydajemy polecenie (python-hp-printer, MIT).
 Brother: pytamy oficjalny serwer Brothera i wysyłamy drukarce jego plik (PrintBridge, MIT)."""
 import json
+import os
 import re
 import socket
 import subprocess
@@ -148,9 +149,9 @@ _CZYSC = ("Stop-Service Spooler -Force; Remove-Item \"$env:SystemRoot\\System32\
           "-ErrorAction SilentlyContinue; Start-Service Spooler; if((Get-Service Spooler).Status -ne 'Running'){exit 1}")
 
 
-def _ps(kod, limit=60):
+def _ps(kod, limit=60, env=None):
     return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", kod],
-                          capture_output=True, timeout=limit, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                          capture_output=True, timeout=limit, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def czytaj_spis(tekst):
@@ -164,6 +165,60 @@ def sterowniki():
     if sys.platform != "win32":
         return []
     return czytaj_spis(_ps(_SPIS).stdout.decode("utf-8", "replace").strip().lstrip("\ufeff"))
+
+
+# Strony testowe idą przez sterownik Windows, więc działają z drukarką każdej marki. Dane wchodzą zmiennymi środowiska.
+_DRUK = r"""$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.Encoding]::UTF8;Add-Type -AssemblyName System.Drawing
+$d=New-Object System.Drawing.Printing.PrintDocument;$u=$d.PrinterSettings;$u.PrinterName=$env:PAKER_DRUKARKA
+if(-not $u.IsValid){[Console]::Error.Write('IsValid');exit 3}
+if($env:PAKER_CO -eq 'podajniki'){ConvertTo-Json -Compress @($u.PaperSources|%{$_.SourceName});exit}
+$d.DocumentName=$env:PAKER_TYTUL;$d.PrintController=New-Object System.Drawing.Printing.StandardPrintController
+if($env:PAKER_PLIK){$u.PrintToFile=$true;$u.PrintFileName=$env:PAKER_PLIK}
+if($env:PAKER_PODAJNIK){$z=@($u.PaperSources|?{$_.SourceName -eq $env:PAKER_PODAJNIK})[0];if(-not $z){[Console]::Error.Write('PaperSource');exit 4};$d.DefaultPageSettings.PaperSource=$z}
+$global:nr=0;$global:zle=''
+$d.add_PrintPage({param($s,$e) try{
+$global:nr++;$g=$e.Graphics;$g.PageUnit='Millimeter';$w=$e.PageBounds.Width*0.254;$h=$e.PageBounds.Height*0.254
+$x0=$e.PageSettings.HardMarginX*0.254;$y0=$e.PageSettings.HardMarginY*0.254;$g.TranslateTransform(-$x0,-$y0)
+$k=[Drawing.Brushes]::Black;$p=New-Object Drawing.Pen([Drawing.Color]::Black),0.2;$f=New-Object Drawing.Font 'Arial',10;$m=12
+if($env:PAKER_CO -eq 'papier'){
+$g.DrawRectangle($p,[single]$m,[single]$m,[single]($w-2*$m),[single]($h-2*$m))
+for($i=0;$i -le 20;$i++){$l=if($i%5){3}else{6};$g.DrawLine($p,[single]$m,[single]($m+$i),[single]($m+$l),[single]($m+$i));$g.DrawLine($p,[single]($m+$i),[single]$m,[single]($m+$i),[single]($m+$l))}
+$g.DrawString("$($global:nr) / $($env:PAKER_ILE)",(New-Object Drawing.Font 'Arial',48),$k,[single]($w/2-35),[single]($h/2-15))
+$g.DrawString("$($env:PAKER_TYTUL)  $($env:PAKER_DRUKARKA)  $(Get-Date -Format 'yyyy-MM-dd HH:mm')",$f,$k,[single]($m+10),[single]($h-$m-12))
+}else{
+$g.DrawString("$($env:PAKER_TYTUL)  $($env:PAKER_DRUKARKA)  $(Get-Date -Format 'yyyy-MM-dd HH:mm')",$f,$k,[single]$m,[single]$m)
+$b=($w-2*$m);$y=$m+10
+$kol=@(@(0,174,239),@(236,0,140),@(255,242,0),@(0,0,0),@(230,30,30),@(0,150,70),@(40,50,150))
+$n=$b/$kol.Count;for($i=0;$i -lt $kol.Count;$i++){$q=New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($kol[$i][0],$kol[$i][1],$kol[$i][2]));$g.FillRectangle($q,[single]($m+$i*$n),[single]$y,[single]($n-2),[single]28)}
+$y+=34
+foreach($c in $kol[0..3]){for($i=0;$i -lt 20;$i++){$t=$i/19;$q=New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb([int](255-(255-$c[0])*$t),[int](255-(255-$c[1])*$t),[int](255-(255-$c[2])*$t)));$g.FillRectangle($q,[single]($m+$i*$b/20),[single]$y,[single]($b/20+0.1),[single]10)};$y+=12}
+$y+=4;foreach($c in $kol[0..3]){$q=New-Object Drawing.Pen ([Drawing.Color]::FromArgb($c[0],$c[1],$c[2])),0.15;for($i=0;$i -lt 12;$i++){$g.DrawLine($q,[single]$m,[single]($y+$i*1.2),[single]($m+$b),[single]($y+$i*1.2))};$y+=16}
+for($i=0;$i -le $b/2;$i++){$g.DrawLine($p,[single]($m+$i*2),[single]$y,[single]($m+$i*2),[single]($y+18))}
+$y+=22;foreach($r in 5,6,8,10,14){$g.DrawString("$r pt  ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789",(New-Object Drawing.Font 'Arial',$r),$k,[single]$m,[single]$y);$y+=$r*0.55}}
+$e.HasMorePages=$global:nr -lt [int]$env:PAKER_ILE
+}catch{$global:zle="$_";$e.Cancel=$true}})
+$d.Print();if($global:zle){[Console]::Error.Write($global:zle);exit 5}"""
+
+
+def _druk(co, drukarka, **dane):
+    if sys.platform != "win32":
+        raise OSError("Windows")
+    srod = {**os.environ, "PAKER_CO": co, "PAKER_DRUKARKA": drukarka, **{"PAKER_" + k.upper(): str(v) for k, v in dane.items()}}
+    r = _ps(_DRUK, 180, env=srod)
+    if r.returncode:
+        raise OSError(r.stderr.decode("utf-8", "replace").strip()[:300] or r.returncode)
+    return r.stdout.decode("utf-8", "replace").strip().lstrip("\ufeff")
+
+
+def podajniki(drukarka):
+    d = json.loads(_druk("podajniki", drukarka) or "[]")
+    return [x for x in (d if isinstance(d, list) else [d]) if x]
+
+
+def drukuj(co, drukarka, ile=1, podajnik="", tytul="Test", plik=""):
+    if co not in ("kolor", "papier") or type(ile) is not int or not 1 <= ile <= 50:
+        raise ValueError(co)
+    _druk(co, drukarka, ile=ile if co == "papier" else 1, podajnik=podajnik, tytul=tytul, plik=plik)
 
 
 def wyczysc_kolejke():

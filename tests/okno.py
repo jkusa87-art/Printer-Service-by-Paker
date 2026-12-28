@@ -177,6 +177,9 @@ with sync_playwright() as pw:
     p.click("#softActs .primary")
     p.wait_for_selector("#msg:not(.bad):not([hidden])")
     assert akcje == [("start", "tajne")]
+    druki = []
+    opr.podajniki = lambda n: ["Kaseta 1"]
+    opr.drukuj = lambda *a: druki.append(a)
     for j in "en pl de fr es it pt nl cs sk uk ru tr zh".split():
         for w, h in ((1100, 720), (430, 780)):
             q = strona(b, w, h, j, "dark" if w == 430 else "light")
@@ -192,6 +195,37 @@ with sync_playwright() as pw:
             miesci_sie(q, (j, w, "soft"))
             if j == "pl":
                 zrzut(q, f"17-soft-{w}")
+            q.keyboard.press("Escape")
+            druki.clear()
+            q.click("#tests")
+            q.wait_for_selector("#testd[open]")
+            q.wait_for_function("document.querySelectorAll('#tTray option').length===2")
+            miesci_sie(q, (j, w, "testy"))
+            if j == "pl":
+                zrzut(q, f"18-testy-{w}")
+            q.fill("#tN", "3")
+            q.click("#tPapier")
+            q.wait_for_selector("#msg:not(.bad):not([hidden])")
+            assert druki[0][:4] == ("papier", "EPSON L3150 Series", 3, ""), druki
+            q.click("#msg button")
+            q.click("#mem")
+            q.wait_for_selector("#memd[open]", timeout=60000)
+            assert "030  " in q.inner_text("#memHex") and q.is_disabled("#mGo")
+            miesci_sie(q, (j, w, "pamiec"))
+            if j == "pl":
+                zrzut(q, f"19-pamiec-{w}")
+            q.fill("#mA", "1F0")
+            q.fill("#mB", "12 34")
+            q.check("#mOk")
+            q.click("#mGo")
+            q.wait_for_selector("#msg:not(.bad):not([hidden])")
+            assert "12 34" in q.inner_text("#msg")
+            q.click("#report")
+            q.wait_for_function("document.querySelector('#msg').innerText.includes('.txt')")
+            q.click("#msg button")
+            q.select_option("#maintMore", "silne")
+            q.wait_for_selector("#dlg[open]")
+            miesci_sie(q, (j, w, "silne"))
             q.keyboard.press("Escape")
             if j in ("pl", "de"):
                 zrzut(q, f"6-{j}-{w}")
@@ -240,4 +274,8 @@ with sync_playwright() as pw:
         q.context.close()
     drukarka._symulator = sym
     b.close()
+rap = sorted((T / "kopie").glob("Raport_*.txt"))
+assert rap and any("L3210" in x.read_text("utf-8-sig") and "100" in x.read_text("utf-8-sig") for x in rap)
+if OUT:
+    (OUT / "raport.txt").write_bytes(max(rap, key=lambda x: x.stat().st_size).read_bytes())
 print("okno: OK")
