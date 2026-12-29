@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 installer/uninstall-files.nsh
 *.exe
+!sterownik/*.exe
 *.p12
 *.jks
 *.keystore
