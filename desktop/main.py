@@ -57,6 +57,10 @@ def main():
         import slad
         i = sys.argv.index("--nagraj")
         return slad.nagrywaj(sys.argv[i + 1], sys.argv[i + 2])
+    if "--sterownik" in sys.argv:
+        import slad
+        slad.zainstaluj()
+        return 0 if slad.program() else 1
     if "--samotest" in sys.argv:
         return samotest()
     dziennik()

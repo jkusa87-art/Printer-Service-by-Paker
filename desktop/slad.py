@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Śledzenie innego programu: nagranie ruchu USB do drukarki (sterownik USBPcap) i odczytanie z niego poleceń.
 Zapisujemy tylko drukarki. Surowe nagranie, w którym są też inne urządzenia, od razu kasujemy."""
+import hashlib
 import os
 import re
 import shutil
@@ -16,6 +17,8 @@ import canon
 import modele
 import usbwin
 
+INSTALATOR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "sterownik" / "USBPcapSetup-1.5.4.0.exe"
+SUMA = "87a7edf9bbbcf07b5f4373d9a192a6770d2ff3add7aa1e276e82e38582ccb622"
 LIMIT = 400_000_000
 STEROWANIE, MASOWY = 2, 3
 
@@ -37,6 +40,24 @@ def _koncentratory():
 
 def gotowy():
     return sys.platform == "win32" and bool(program()) and bool(_koncentratory())
+
+
+def do_restartu():
+    """Sterownik jest zainstalowany, ale zacznie działać dopiero po ponownym uruchomieniu komputera."""
+    return sys.platform == "win32" and bool(program()) and not _koncentratory()
+
+
+def zainstaluj():
+    """Dołączony instalator USBPcap, po cichu; Windows pyta o zgodę administratora."""
+    if program():
+        return
+    if hashlib.sha256(INSTALATOR.read_bytes()).hexdigest() != SUMA:
+        raise OSError("SHA-256")
+    from oprogramowanie import _ps
+    r = _ps("$ErrorActionPreference='Stop';$p=Start-Process $env:PAKER_PLIK -ArgumentList '/S' -Verb RunAs -Wait -PassThru;exit $p.ExitCode",
+            300, env={**os.environ, "PAKER_PLIK": str(INSTALATOR)})
+    if not program():
+        raise OSError(f"USBPcap {r.returncode}")
 
 
 def nagrywaj(folder, pid):

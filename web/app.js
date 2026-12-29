@@ -210,17 +210,17 @@
   function oknoSladu(w) {
     api('slad_stan').then(function (s) {
       var d = $('traces'), b = $('traceList'), hex = function (x) { return '0x' + x.toString(16).toUpperCase().padStart(2, '0'); }; b.textContent = ''; sladTrwa = s.trwa;
-      d.querySelector('p').textContent = w ? T(w.drukarki.length || w.zmiany.length ? 'sladWynik' : 'sladPusto', { x: w.pliki.join(', ') }) : T(sladTrwa ? 'sladTrwa' : 'sladInfo') + (s.sterownik ? '' : ' ' + T('sladBrak'));
+      d.querySelector('p').textContent = w ? T(w.drukarki.length || w.zmiany.length ? 'sladWynik' : 'sladPusto', { x: w.pliki.join(', ') }) : T(sladTrwa ? 'sladTrwa' : 'sladInfo') + (s.sterownik ? '' : ' ' + T(s.restart ? 'sladRestart' : 'sladBrak'));
       if (w) {
         w.drukarki.forEach(function (x) { b.appendChild(el('b', '', x.nazwa)); b.appendChild(el('pre', '', x.polecenia.slice(0, 300).join('\n'))); });
         if (w.zmiany.length) { b.appendChild(el('b', '', T('sladZmiany'))); b.appendChild(el('pre', '', w.zmiany.map(function (z) { return hex(z.adres) + ': ' + hex(z.przed) + ' → ' + hex(z.po); }).join('\n'))); }
       }
-      $('traceGet').hidden = s.sterownik || sladTrwa || !!w; $('traceGo').hidden = !!w; $('traceGo').textContent = sladTrwa ? 'Stop' : 'Start';
+      $('traceGet').hidden = s.sterownik || s.restart || sladTrwa || !!w; $('traceGo').hidden = !!w; $('traceGo').textContent = sladTrwa ? 'Stop' : 'Start';
       d.showModal();
     });
   }
   $('trace').onclick = function () { oknoSladu(); };
-  $('traceGet').onclick = function () { api('link', 'https://desowin.org/usbpcap/'); };
+  $('traceGet').onclick = function () { $('traces').close(); rob('slad_sterownik').then(function (r) { if (r) oknoSladu(); }); };
   $('traceGo').onclick = function () { $('traces').close(); var stop = sladTrwa; rob(stop ? 'slad_stop' : 'slad_start').then(function (r) { if (r) { oknoSladu(stop ? r : null); if (stop && stan) odswiez(); } }); };
   $('traces').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };
   $('probes').onclick = function (e) { if (e.target === this || e.target.hasAttribute('data-no')) this.close(); };

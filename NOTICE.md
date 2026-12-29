@@ -18,6 +18,7 @@
 | [PrintBridge](https://github.com/JiriSobota/PrintBridge) | Jiří Sobota | MIT | zapytanie o oprogramowanie Brothera w `desktop/oprogramowanie.py` |
 | pysnmp-sync-adapter, PyPrintLpr, epson_escp2 | Ircama | EUPL-1.2 | biblioteki |
 | pysnmp, pyasn1 | LeXtudio, Ilya Etingof | BSD-2-Clause | biblioteki |
+| [USBPcap](https://github.com/desowin/usbpcap) 1.5.4.0 | Tomasz Moń | GPL-2.0 (sterownik), BSD-2-Clause (USBPcapCMD) | osobny program: oryginalny, podpisany instalator `sterownik/USBPcapSetup-1.5.4.0.exe`, uruchamiany tylko na życzenie; kod źródłowy w `sterownik/USBPcap-1.5.4.0-zrodla.zip` |
 | PyYAML | Kirill Simonov i współautorzy | MIT | biblioteka |
 | Pillow | Jeffrey A. Clark i współautorzy | MIT-CMU | biblioteka |
 | PyUSB | Wander Lairson Costa i współautorzy | BSD-3-Clause | biblioteka |

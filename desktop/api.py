@@ -102,7 +102,16 @@ class Api:
 
     # ── śledzenie innego programu ──
     def slad_stan(self):
-        return {"sterownik": slad.gotowy(), "trwa": bool(self._slad)}
+        return {"sterownik": slad.gotowy(), "restart": slad.do_restartu(), "trwa": bool(self._slad)}
+
+    def slad_sterownik(self):
+        def f():
+            try:
+                slad.zainstaluj()
+            except (OSError, subprocess.SubprocessError) as e:
+                raise Blad("sterownik", e)
+            return {}
+        return self._rob(f)
 
     def slad_start(self):
         def f():

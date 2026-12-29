@@ -1,4 +1,6 @@
-Program uruchamia się poprawnie także na komputerach z Windows 10 bez składnika Microsoft Edge WebView2: instalator sam go dodaje. Wersja testowa.
+Sterownik USBPcap do funkcji „Śledź inny program” jest już w programie. Instaluje się jednym przyciskiem, bez pobierania; potem trzeba raz uruchomić komputer ponownie. Program ma też nową ikonę. Wersja testowa.
+
+W wersji 0.17.1: program działa też na Windows 10 bez składnika Microsoft Edge WebView2, instalator sam go dodaje.
 
 W wersji 0.17.0 doszły:
 

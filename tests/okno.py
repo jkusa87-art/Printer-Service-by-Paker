@@ -262,6 +262,18 @@ with sync_playwright() as pw:
         q.evaluate("document.querySelector('#trace').hidden=false")
         q.click("#trace")
         assert q.is_visible("#traceGet")
+        miesci_sie(q, ("slad brak", j))
+        zrzut(q, "20-sterownik-" + j)
+        import slad
+        z, r0 = slad.zainstaluj, slad.do_restartu
+        slad.zainstaluj, slad.do_restartu = (lambda: None), (lambda: True)
+        q.click("#traceGet")
+        q.wait_for_function("document.querySelector('#traces').open&&document.querySelector('#traceGet').hidden")
+        zrzut(q, "21-restart-" + j)
+        slad.zainstaluj, slad.do_restartu = z, r0
+        q.keyboard.press("Escape")
+        q.click("#trace")
+        q.wait_for_selector("#traceGet:visible")
         miesci_sie(q, ("slad", j))
         q.click("#traceGo")
         q.wait_for_function("document.querySelector('#traces').open&&document.querySelector('#traceGo').textContent==='Stop'", timeout=60000)

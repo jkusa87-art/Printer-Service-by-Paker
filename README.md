@@ -82,7 +82,7 @@ Dla drukarek Epson:
 - proste modele bez klucza (np. SX110, SX125, NX130, T22, TX120, L100, L200) odczytuje i zeruje tylko przez USB,
 - przywraca kopię tylko do tej samej drukarki (zgodny numer seryjny),
 - tymczasowe odblokowanie dla modeli, które nie udostępniają pamięci,
-- śledzenie innego programu serwisowego (Windows, sterownik [USBPcap](https://desowin.org/usbpcap/)): klucze, zapisane komórki, polecenia Canona,
+- śledzenie innego programu serwisowego (Windows, sterownik [USBPcap](https://desowin.org/usbpcap/) jest dołączony i instaluje się jednym przyciskiem): klucze, zapisane komórki, polecenia Canona,
 - symulator drukarki do wypróbowania programu,
 - 14 języków, motyw jasny i ciemny.
 

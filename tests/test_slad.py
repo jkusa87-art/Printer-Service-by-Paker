@@ -118,3 +118,20 @@ def test_api_porownuje_pamiec(tmp_path, monkeypatch):
     r = a.slad_stop()["ok"]
     assert r["zmiany"] == [{"adres": 0x123, "przed": 0, "po": 7}] and "0x123: 0x00 → 0x07" in (tmp_path / r["pliki"][0]).read_text("utf-8")
     assert not a.slad_stan()["trwa"] and json.dumps(r)
+
+
+def test_dolaczony_sterownik(monkeypatch, tmp_path):
+    import hashlib
+    import oprogramowanie as opr
+    assert hashlib.sha256(slad.INSTALATOR.read_bytes()).hexdigest() == slad.SUMA
+    kroki, jest = [], []
+    monkeypatch.setattr(slad, "program", lambda: jest and jest[0])
+    monkeypatch.setattr(opr, "_ps", lambda *a, **k: kroki.append(k["env"]["PAKER_PLIK"]) or type("R", (), {"returncode": 1})())
+    a = api_mod.Api()
+    assert a.slad_sterownik()["kod"] == "sterownik" and len(kroki) == 1  # odmowa administratora
+    zly = tmp_path / "x.exe"
+    zly.write_bytes(b"x")
+    monkeypatch.setattr(slad, "INSTALATOR", zly)
+    assert a.slad_sterownik()["info"] == "SHA-256" and len(kroki) == 1
+    jest.append("USBPcapCMD.exe")
+    assert "ok" in a.slad_sterownik() and len(kroki) == 1

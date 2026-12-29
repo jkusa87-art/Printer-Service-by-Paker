@@ -36,6 +36,12 @@ jobs:
           $s = Join-Path $env:RUNNER_TEMP 'slad'; New-Item -ItemType Directory $s | Out-Null
           $p = Start-Process dist\PakerPrinterService\PakerPrinterService.exe "--nagraj $s $PID" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$s\koniec")) { throw 'nagrywanie' }
+          $u = Get-AuthenticodeSignature (Get-ChildItem dist -Recurse -Filter USBPcapSetup-*.exe).FullName
+          "USBPcap: $($u.Status) $($u.SignerCertificate.Subject)"
+          if ($u.Status -ne 'Valid') { throw 'podpis USBPcap' }
+          $p = Start-Process dist\PakerPrinterService\PakerPrinterService.exe --sterownik -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:ProgramFiles\USBPcap\USBPcapCMD.exe") -or -not (Get-Service USBPcap)) { throw 'sterownik' }
+          Start-Process "$env:ProgramFiles\USBPcap\Uninstall.exe" /S -Wait
       - name: Strony testowe
         shell: pwsh
         run: |
