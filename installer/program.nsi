@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Printer Service by Paker"
 !define EXE "PakerPrinterService.exe"
 !ifndef VERSION
-  !define VERSION "0.17.2"
+  !define VERSION "0.17.3"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\PakerPrinterService"
@@ -33,6 +33,7 @@ VIAddVersionKey "CompanyName" "PakerSoft"
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
 !include "skroty.nsh"
+!include "wznowienie.nsh"
 !include "StrFunc.nsh"
 ${StrStr}
 ${UnStrStr}
@@ -295,6 +296,7 @@ FunctionEnd
 Section "Program" SecMain
   SectionIn RO
   SetShellVarContext all
+  !insertmacro PakerZapiszPrace "PakerPrinterService"
   ; Aktualizator zamyka okno po starcie instalatora. Czekaj maksymalnie 15 s, nigdy nie zabijaj procesu.
   StrCpy $3 0
   wait_app:

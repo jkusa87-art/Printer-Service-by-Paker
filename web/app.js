@@ -356,5 +356,6 @@
     var d = $('models'); i.modele.forEach(function (m) { modele[m.n] = m.z; var o = document.createElement('option'); o.value = m.n; d.appendChild(o); });
     $('trace').hidden = $('queue').hidden = i.system !== 'win32';
     document.documentElement.dataset.version = i.wersja; kopie();
-  });
+    return api('wznow'); // po aktualizacji programu wraca ta sama drukarka
+  }).then(function (c) { if (c && c.typ) { if (!cele.some(function (x) { return x.typ === c.typ && x.id === c.id; }) && c.typ !== 'test') cele.push(c); polacz(c.typ, c.id); } });
 })();

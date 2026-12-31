@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Most między oknem programu a silnikiem. Każda metoda zwraca {"ok": …} albo {"kod": …}."""
+import json
 import logging
 import re
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from datetime import datetime
 
@@ -27,6 +29,8 @@ class Api:
         self._postep = [0, 0]
         self._okno = None
         self._slad = None
+        self._cel = None
+        self._pyta = False
 
     def _rob(self, fn):
         if not self._blokada.acquire(blocking=False):
@@ -55,6 +59,35 @@ class Api:
             raise Blad("brak_polaczenia")
         return self._d
 
+    # ── aktualizacja otwartego programu (wznowienie.py) ──
+    def _zapisz_prace(self):
+        """Zgoda na zamknięcie. Trwająca praca z drukarką, śledzenie i wybór folderu = odmowa. Blokada zostaje zajęta, żeby nic nowego nie ruszyło."""
+        if self._slad or self._pyta or not self._blokada.acquire(timeout=12):
+            return False
+        if self._slad or self._pyta:
+            self._blokada.release()
+            return False
+        try:
+            folder.dane().mkdir(parents=True, exist_ok=True)
+            (folder.dane() / "wznow.json").write_text(json.dumps({"czas": time.time(), "cel": self._cel}), "utf-8")
+        except (OSError, TypeError, ValueError):
+            log.warning("nie zapamiętano drukarki")  # program wstanie bez niej
+        return True
+
+    def wznow(self):
+        """Po aktualizacji: drukarka, z którą program był połączony, albo None."""
+        p = folder.dane() / "wznow.json"
+        try:
+            o = json.loads(p.read_text("utf-8"))
+            p.unlink()
+            c = o["cel"]
+            if not c or time.time() - o["czas"] > 86400:
+                return None
+            self._cele[c["typ"] + ":" + c["id"]] = c
+            return {k: c.get(k, "") for k in ("typ", "id", "nazwa", "opis", "marka")}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def info(self):
         return {"wersja": WERSJA, "system": sys.platform, "modele": modele.lista()}
 
@@ -73,7 +106,7 @@ class Api:
         def f():
             if self._d:
                 self._d.zamknij()
-                self._d = None
+                self._d = self._cel = None
             if typ == "test":
                 cel = {"typ": typ, "id": ident}
             elif typ == "ip":  # adres wpisany ręcznie: najpierw sprawdzamy markę
@@ -87,7 +120,7 @@ class Api:
             self._cele[cel["typ"] + ":" + cel["id"]] = cel
             d = Drukarka(cel, postep=self._licz) if cel["typ"] in ("usb", "lan", "test") else Inna(cel, Blad)
             wynik = d.czytaj()
-            self._d = d
+            self._d, self._cel = d, cel
             return {**wynik, "id": cel["id"]}
         return self._rob(f)
 
@@ -246,7 +279,11 @@ class Api:
         if co == "pick" and self._okno:
             import webview
             typ = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) or webview.FOLDER_DIALOG
-            r = self._okno.create_file_dialog(typ, directory=str(folder.gotowy()))
+            self._pyta = True
+            try:
+                r = self._okno.create_file_dialog(typ, directory=str(folder.gotowy()))
+            finally:
+                self._pyta = False
             if r:
                 folder.zapisz(dir=r[0])
         elif co == "reset":

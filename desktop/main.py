@@ -64,15 +64,25 @@ def main():
     if "--samotest" in sys.argv:
         return samotest()
     dziennik()
+    import wznowienie
+    api = Api()
+
+    def pokaz():
+        if api._okno:
+            api._okno.restore()
+            api._okno.show()
+    if not wznowienie.jedno_okno(pokaz):
+        return 0
     if sys.platform == "win32":
         import skladnik
         if not skladnik.zapewnij():
             return 1
     import webview
-    api = Api()
     api._okno = webview.create_window("Paker", str(BAZA / "web" / "index.html"), js_api=api,
                                       width=1100, height=760, min_size=(420, 600), background_color="#e9edf3")
-    webview.start(private_mode=False, storage_path=str(folder.dane() / "okno"))
+    w = wznowienie.Wznowienie(api._zapisz_prace, lambda: api._okno.destroy())
+    webview.start(w.sluchaj, private_mode=False, storage_path=str(folder.dane() / "okno"))
+    w.stop()
     if api._d:
         api._d.zamknij()
     return 0

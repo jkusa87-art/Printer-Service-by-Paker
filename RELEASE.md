@@ -1,4 +1,8 @@
-Sterownik USBPcap do funkcji „Śledź inny program” jest już w programie. Instaluje się jednym przyciskiem, bez pobierania; potem trzeba raz uruchomić komputer ponownie. Program ma też nową ikonę. Wersja testowa.
+Aktualizacja przy otwartym programie: program sam się zamyka, a po aktualizacji łączy się z tą samą drukarką. W czasie pracy z drukarką i śledzenia innego programu odmawia, więc zapis do drukarki nie zostanie przerwany. Wersja testowa.
+
+Updating while the program is open: the program closes by itself and reconnects to the same printer afterwards. While working with a printer or tracing another program it refuses, so writing to the printer is not interrupted. Test version.
+
+W wersji 0.17.2: sterownik USBPcap do funkcji „Śledź inny program” jest już w programie. Instaluje się jednym przyciskiem, bez pobierania; potem trzeba raz uruchomić komputer ponownie. Program ma też nową ikonę.
 
 W wersji 0.17.1: program działa też na Windows 10 bez składnika Microsoft Edge WebView2, instalator sam go dodaje.
 

@@ -84,6 +84,9 @@ jobs:
           if (Test-Path "$d\PakerPrinterService.exe") { throw 'program został' }
           if (Test-Path "$pulpit\Serwis.lnk") { throw 'skrót został' }
           if (-not (Test-Path "$pulpit\Obcy.lnk")) { throw 'usunięto obcy skrót' }
+      - name: Aktualizacja otwartego programu
+        shell: pwsh
+        run: ./tests/wznowienie.ps1 -Setup PrinterService-Windows.exe -Exe "$env:ProgramFiles\Printer Service by Paker\PakerPrinterService.exe"
       - uses: actions/upload-artifact@v4
         with: { name: PrinterService-Windows, path: PrinterService-Windows.exe, if-no-files-found: error }
   # Windows 10 bez składnika WebView2: instalator ma go dodać, a okno wstać na nim, a nie na silniku Internet Explorera
