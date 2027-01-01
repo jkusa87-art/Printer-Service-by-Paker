@@ -81,6 +81,6 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 **A reset does not empty the pads.** Replace or clean them first, otherwise ink can leak out.
 
-A model being listed does not mean it was tested on real hardware. The program contains no manufacturer files. See [NOTICE.md](NOTICE.md) for the open-source projects it is built on. All brand names are trademarks of their owners; this program is not affiliated with them.
+A model being listed does not mean it was tested on real hardware. The program contains no manufacturer files. [Components](NOTICE.md). All brand names are trademarks of their owners; this program is not affiliated with them.
 
 Feedback: pakersoft@gmail.com · [pakersoft.com](https://pakersoft.com/) · GNU AGPL v3 or later

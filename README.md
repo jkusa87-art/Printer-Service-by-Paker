@@ -98,11 +98,11 @@ Dla drukarek Epson:
 
 ## Modele
 
-Lista pochodzi z otwartych baz epson_print_conf i reinkpy. Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki, a „Znajdź licznik” porównuje trzy odczyty pamięci między czyszczeniami głowicy i pokazuje komórki, które rosły. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
+Zerowanie jest dostępne tylko tam, gdzie baza podaje klucze i komplet wartości. Dla modelu bez opisu (np. L383, L520) przycisk „Zbadaj nieznany model” sprawdza bez zapisywania, która znana rodzina kluczy pasuje do drukarki, a „Znajdź licznik” porównuje trzy odczyty pamięci między czyszczeniami głowicy i pokazuje komórki, które rosły. Obecność na liście nie oznacza, że model sprawdzono na żywej drukarce.
 
-## Skąd jest kod
+## Składniki
 
-Program nie zawiera plików ani programów firmy Epson. Silnik i bazy pochodzą z projektów open source wymienionych w [NOTICE.md](NOTICE.md). Epson, Canon, HP, Brother i inne nazwy są znakami towarowymi swoich właścicieli; program nie jest z nimi powiązany.
+Program nie zawiera plików ani programów firmy Epson. [Składniki](NOTICE.md). Epson, Canon, HP, Brother i inne nazwy są znakami towarowymi swoich właścicieli; program nie jest z nimi powiązany.
 
 ## Uruchomienie z kodu
 
